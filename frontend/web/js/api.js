@@ -156,9 +156,20 @@ const ApiService = {
 
     // 2. CATÁLOGO DE PRODUCTOS Y SERVICIOS
     async obtenerCatalogo() {
-        return this.request('/pagos/catalogo', {
+        const items = await this.request('/pagos/catalogo', {
             method: 'GET'
         });
+        // Si la tabla 'productos' en una BD nueva (como Render) aún está vacía,
+        // invocamos automáticamente '/api/v1/productos' que descarga el catálogo oficial de PuntoRed/GestoPago y lo guarda en BD.
+        if (Array.isArray(items) && items.length === 0) {
+            try {
+                await this.request('/api/v1/productos', { method: 'GET' });
+                return await this.request('/pagos/catalogo', { method: 'GET' });
+            } catch (_) {
+                return items;
+            }
+        }
+        return items;
     },
 
     // 3. VALIDACIÓN DE REFERENCIAS

@@ -3542,6 +3542,19 @@ const AppUI = {
             const filename = `Comprobante_${safeFolio}.pdf`;
 
             const pdfBytes = this.buildReceiptPdfBytes(data);
+
+            // Si estamos dentro de la APK nativa Android (AndroidBridge disponible), guardar en Descargas y abrir
+            if (typeof window.AndroidBridge !== 'undefined' && typeof window.AndroidBridge.savePdfBase64 === 'function') {
+                let binary = '';
+                for (let i = 0; i < pdfBytes.length; i++) {
+                    binary += String.fromCharCode(pdfBytes[i]);
+                }
+                const b64 = btoa(binary);
+                window.AndroidBridge.savePdfBase64(b64, filename);
+                this.showToast(`PDF guardado en Descargas: ${filename}`, 'success');
+                return;
+            }
+
             const blob = new Blob([pdfBytes], { type: 'application/pdf' });
             const url = URL.createObjectURL(blob);
 
@@ -3624,7 +3637,9 @@ const AppUI = {
 
         const nativeBtn = document.getElementById('btn-share-native');
         if (nativeBtn) {
-            if (typeof navigator.share === 'function') nativeBtn.classList.remove('hidden');
+            const hasNativeShare = (typeof navigator.share === 'function')
+                || (typeof window.AndroidBridge !== 'undefined' && typeof window.AndroidBridge.shareText === 'function');
+            if (hasNativeShare) nativeBtn.classList.remove('hidden');
             else nativeBtn.classList.add('hidden');
         }
 
@@ -3671,6 +3686,11 @@ const AppUI = {
     async nativeShareReceipt() {
         const text = this.lastShareText || this._buildShareSummaryText(this._collectReceiptFields());
         const title = this.lastShareTitle || 'Comprobante Digital GestoPago';
+        if (typeof window.AndroidBridge !== 'undefined' && typeof window.AndroidBridge.shareText === 'function') {
+            window.AndroidBridge.shareText(text, title);
+            this.closeShareModal();
+            return;
+        }
         if (typeof navigator.share !== 'function') {
             await this.copyShareText();
             return;

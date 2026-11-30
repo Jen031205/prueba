@@ -62,6 +62,7 @@ public class PagoServiceImpl implements PagoService {
     private ProductoRepository productoRepository;
     private GestoPagoTransactionClient gestoPagoTransactionClient;
     private TransaccionPagoRepository transaccionPagoRepository;
+    private com.proyecto.servicios.service.PuntoRedProductService puntoRedProductService;
 
     public PagoServiceImpl(ClienteRepository clienteRepository,
                            CuentaRepository cuentaRepository,
@@ -728,13 +729,27 @@ public class PagoServiceImpl implements PagoService {
         return toTransaccionResponse(tx);
     }
 
+    @Autowired(required = false)
+    public void setPuntoRedProductService(com.proyecto.servicios.service.PuntoRedProductService puntoRedProductService) {
+        this.puntoRedProductService = puntoRedProductService;
+    }
+
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CatalogoItemResponse> obtenerCatalogoEnriquecido() {
         if (productoRepository == null) {
             return List.of();
         }
         List<Producto> productos = productoRepository.findAll();
+        if (productos.isEmpty() && puntoRedProductService != null) {
+            try {
+                log.info("Tabla 'productos' vacía en BD; sincronizando catálogo desde PuntoRed / GestoPago...");
+                puntoRedProductService.getProductList();
+                productos = productoRepository.findAll();
+            } catch (Exception e) {
+                log.warn("No fue posible sincronizar catálogo desde PuntoRed al vuelo: {}", e.getMessage());
+            }
+        }
         List<CatalogoItemResponse> items = new ArrayList<>();
         for (Producto p : productos) {
             String categoria = resolverCategoria(p.getServicio(), p.getProducto(), p.getIdCatTipoServicio());
