@@ -32,6 +32,8 @@ public class FlywayConfig {
                 .schemas(schema)
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
+                .outOfOrder(true)
+                .validateOnMigrate(false)
                 .load();
         flyway.repair();
         flyway.migrate();
