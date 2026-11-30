@@ -18,7 +18,7 @@ BEGIN
                               telefono_movil, telefono_alternativo, ocupacion, empresa, ingreso_mensual,
                               activo, fecha_registro, domicilio_id)
         VALUES ('Ana', 'Maria', 'Lopez', 'Garcia', '1990-01-01',
-                'GALA900101MDFRNN09', 'GALA900101ABC', 'Femenino', 'Mexicana', 'Soltero', 'jenniferailin031205@gmail.com',
+                'GALA900101MDFRNN09', 'GALA900101ABC', 'Femenino', 'Mexicana', 'Soltero', 'ana.lopez@banco.com',
                 '5512345678', '5587654321', 'Analista Financiero', 'Banco Integrador SA', 35000.00,
                 TRUE, CURRENT_TIMESTAMP, v_domicilio_id_1)
         RETURNING id INTO v_cliente_id_1;
