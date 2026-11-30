@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GestoPago ✦ Plataforma de Pagos de Servicios</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Syne (Cyber Y2K Editorial), Plus Jakarta Sans (Cute Aesthetic Sans), Space Mono (Cyber Financial Monospace) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Custom Cyber-Y2K Pastel Styles -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Ambient Cute Floaters (Background Sparkles) -->
+    <div class="ambient-sparkle text-3xl top-12 left-10 text-purple-400/40 select-none">✦</div>
+    <div class="ambient-sparkle text-xl top-40 right-14 text-pink-400/40 select-none" style="animation-delay: 1.8s;">✧</div>
+    <div class="ambient-sparkle text-2xl bottom-24 left-16 text-emerald-300/40 select-none" style="animation-delay: 2.8s;">⋆</div>
+    <div class="ambient-sparkle text-lg bottom-40 right-20 text-indigo-300/40 select-none" style="animation-delay: 3.6s;">˚</div>
+    <div class="ambient-sparkle text-2xl top-1/2 right-1/4 text-fuchsia-300/30 select-none" style="animation-delay: 4.2s;">✦</div>
+
+    <!-- Top Navigation Bar (Frosted Glass Y2K) -->
+    <header class="bg-white/80 backdrop-blur-md border-b border-purple-100/90 sticky top-0 z-40 transition-all">
+        <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3.5 cursor-pointer group" onclick="AppUI.switchAppSection('catalog')">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-violet-600 via-purple-600 to-fuchsia-500 flex items-center justify-center text-white font-syne font-black text-xl shadow-md shadow-purple-500/25 group-hover:scale-105 transition-transform duration-300">
+                    GP
+                </div>
+                <div>
+                    <div class="flex items-center space-x-1.5">
+                        <h1 class="font-syne font-extrabold text-xl tracking-tight text-slate-900 leading-none">GestoPago</h1>
+                        <span class="text-xs text-purple-500 font-bold sparkle-icon">✦</span>
+                    </div>
+                    <p class="font-mono text-[9px] uppercase font-bold tracking-widest text-purple-600/90 mt-0.5">Pagos de Servicios</p>
+                </div>
+            </div>
+
+            <!-- Navigation Links for Authenticated Session -->
+            <nav id="nav-authenticated" class="hidden flex flex-wrap items-center gap-2 sm:gap-3">
+                <div class="bg-purple-100/50 p-1 rounded-full border border-purple-200/50 flex flex-wrap items-center gap-1">
+                    <button id="nav-btn-catalog" onclick="AppUI.switchAppSection('catalog')"
+                            class="text-xs font-bold text-violet-800 bg-violet-100/80 border border-violet-200/90 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full transition-all shadow-sm">
+                        Catálogo de Servicios
+                    </button>
+                    <button id="nav-btn-history" onclick="AppUI.switchAppSection('history')"
+                            class="text-xs font-bold text-slate-600 hover:text-violet-700 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full transition-all hover:bg-white/60">
+                        Historial de Pagos
+                    </button>
+                    <button id="nav-btn-profile" onclick="AppUI.openProfileModal()"
+                            class="text-xs font-bold text-slate-600 hover:text-violet-700 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full transition-all hover:bg-white/60 flex items-center space-x-1">
+                        <span>Mi Perfil</span>
+                        <span class="text-[10px]">✦</span>
+                    </button>
+                </div>
+
+                <!-- Inactivity Security (5 Min) - Oculto visualmente según requerimiento -->
+                <div id="session-timer-badge" class="hidden"></div>
+
+                <!-- User Info Badge -->
+                <div id="nav-user-info"></div>
+
+                <!-- Logout Button -->
+                <button onclick="AuthManager.logout()"
+                        class="text-xs font-bold text-rose-600 hover:text-rose-800 px-3 py-1.5 rounded-full border border-rose-200/80 hover:bg-rose-50/80 transition-colors">
+                    Salir
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Container (Full screen width on desktop) -->
+    <main class="flex-grow w-full max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 z-10 transition-all">
+
+        <!-- 1. AUTH VIEW (Login & Register) -->
+        <section id="view-auth" class="flex items-center justify-center py-6 sm:py-12">
+            <div id="auth-card-container" class="y2k-glass w-full max-w-md p-8 sm:p-10 relative overflow-hidden animate-cute-pop transition-all duration-300">
+                
+                <!-- Cute Aesthetic Card Header -->
+                <div class="text-center mb-6">
+                    <div class="inline-flex holo-pill text-[10px] font-mono font-bold uppercase tracking-wider px-3 py-1 rounded-full mb-3">
+                        ✦ Plataforma Oficial GestoPago ✦
+                    </div>
+                    <div class="flex justify-center mb-3">
+                        <div class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-violet-600 via-purple-600 to-fuchsia-500 flex items-center justify-center text-white font-syne font-black text-2xl shadow-lg shadow-purple-500/30">
+                            GP
+                        </div>
+                    </div>
+                    <h2 class="font-syne font-black text-2xl text-slate-900 tracking-tight">Bienvenido a GestoPago</h2>
+                    <p class="font-jakarta text-xs text-slate-500 mt-1">Consulta y pago ágil de servicios en tiempo real</p>
+                </div>
+
+                <!-- Tabs Capsule -->
+                <div class="flex rounded-2xl bg-purple-100/50 p-1 mb-6 border border-purple-200/40">
+                    <button id="tab-btn-login" onclick="AppUI.switchAuthTab('login')"
+                            class="flex-1 py-2.5 text-xs font-bold rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-500 text-white shadow-md shadow-purple-500/25 transition-all duration-300">
+                        Iniciar Sesión
+                    </button>
+                    <button id="tab-btn-register" onclick="AppUI.switchAuthTab('register')"
+                            class="flex-1 py-2.5 text-xs font-bold rounded-xl text-slate-500 hover:text-slate-800 transition-all duration-300">
+                        Crear Cuenta
+                    </button>
+                </div>
+
+                <!-- Login Form -->
+                <form id="form-login" class="space-y-4" autocomplete="off">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5 font-jakarta">Correo Electrónico</label>
+                        <input type="email" id="login-email" required autocomplete="off"
+                               class="w-full px-4 py-3 text-sm input-y2k outline-none"
+                               placeholder="tu@correo.com">
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-bold text-slate-700 font-jakarta">Contraseña</label>
+                            <button type="button" onclick="AppUI.openForgotPasswordModal()"
+                                    class="text-[11px] font-bold text-purple-600 hover:text-purple-800 underline transition-colors cursor-pointer">
+                                ¿Olvidaste tu contraseña? (2FA)
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="password" id="login-password" required autocomplete="new-password"
+                                   class="w-full px-4 py-3 pr-11 text-sm input-y2k outline-none"
+                                   placeholder="••••••••">
+                            <button type="button" onclick="AppUI.togglePasswordVisibility('login-password', this)"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 transition-colors p-1.5 rounded-lg focus:outline-none flex items-center justify-center cursor-pointer"
+                                    title="Mostrar/ocultar contraseña">
+                                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" id="btn-login-submit"
+                            class="btn-cyber-cute w-full py-3.5 text-sm font-bold shadow-md shadow-purple-500/20">
+                        Iniciar Sesión ✦
+                    </button>
+                </form>
+
+                <!-- Register Form: 3-Step Guided Wizard -->
+                <form id="form-register" class="space-y-5 hidden" autocomplete="off">
+                    
+                    <!-- Wizard Stepper Indicators -->
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between text-[11px] font-bold font-jakarta mb-2">
+                            <span id="step-badge-1" class="flex items-center gap-1.5 text-purple-700 font-extrabold">
+                                <span class="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px]">1</span>
+                                <span>Datos</span>
+                            </span>
+                            <div class="flex-1 h-1 mx-2 bg-purple-200/60 rounded-full overflow-hidden">
+                                <div id="wizard-progress-bar" class="h-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-all duration-300" style="width: 33%"></div>
+                            </div>
+                            <span id="step-badge-2" class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px]">2</span>
+                                <span>Domicilio</span>
+                            </span>
+                            <div class="flex-1 h-1 mx-2 bg-purple-200/60 rounded-full overflow-hidden"></div>
+                            <span id="step-badge-3" class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[10px]">3</span>
+                                <span>Cuenta</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- STEP 1: DATOS PERSONALES (Identidad & Contacto) -->
+                    <div id="wizard-step-1" class="space-y-3.5">
+                        <div class="p-3 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-start gap-2.5">
+                            <span class="text-lg">🪪</span>
+                            <div class="text-[11px] font-jakarta leading-snug">
+                                <span class="font-bold text-violet-900 block">Paso 1: Identidad Oficial</span>
+                                Ingresa tu <strong>CURP</strong> y el sistema autocompletará de inmediato tu fecha de nacimiento, sexo, entidad y RFC oficial completo (13 caracteres).
+                            </div>
+                        </div>
+
+                        <!-- CURP (Disparador inteligente) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-bold text-slate-700 font-jakarta">CURP (18 caracteres) *</label>
+                                <span id="curp-status-pill" class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">Escribe tu CURP</span>
+                            </div>
+                            <input type="text" id="reg-curp" required maxlength="18" placeholder="Ej. AAAA000000HDFRRR00"
+                                   class="w-full px-4 py-2.5 text-sm input-y2k font-mono uppercase outline-none">
+                            <div id="curp-feedback" class="hidden mt-1.5 p-2 rounded-xl bg-purple-100/70 text-[11px] font-jakarta text-purple-900 flex items-center gap-2">
+                                <span>✨</span>
+                                <span id="curp-feedback-text">Datos detectados</span>
+                            </div>
+                        </div>
+
+                        <!-- Nombre Completo / Apellidos (Max 50 caracteres) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Nombre(s) (Máx 50) *</label>
+                                <input type="text" id="reg-nombre" required maxlength="50" placeholder="Ej. Juan"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Apellido Paterno (Máx 50) *</label>
+                                <input type="text" id="reg-ap-paterno" required maxlength="50" placeholder="Ej. Pérez"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Apellido Materno (Máx 50) *</label>
+                                <input type="text" id="reg-ap-materno" required maxlength="50" placeholder="Ej. López"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                        </div>
+
+                        <!-- RFC y Fecha Nacimiento -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">RFC Oficial (SAT - 13 caracteres) *</label>
+                                <input type="text" id="reg-rfc" required maxlength="13" placeholder="Ej. AAAA000000XXX"
+                                       class="w-full px-3 py-2 text-xs input-y2k font-mono uppercase outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Fecha Nacimiento (por CURP)</label>
+                                <input type="date" id="reg-nacimiento" required readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 text-slate-600 font-mono border border-dashed border-slate-300 outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Sexo, Estado Origen, Estado Civil -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Sexo (por CURP)</label>
+                                <input type="text" id="reg-sexo" required readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 text-slate-600 font-jakarta border border-dashed border-slate-300 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Entidad Nacimiento</label>
+                                <input type="text" id="reg-estado-nac" required readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 text-slate-600 font-jakarta border border-dashed border-slate-300 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Estado Civil *</label>
+                                <select id="reg-estado-civil" class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white">
+                                    <option value="Soltero">Soltero</option>
+                                    <option value="Casado">Casado</option>
+                                    <option value="Divorciado">Divorciado</option>
+                                    <option value="Viudo">Viudo</option>
+                                    <option value="Union libre">Unión libre</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Correo, Teléfono y Contraseña -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Correo Electrónico *</label>
+                                <input type="email" id="reg-email" required placeholder="tu-correo@ejemplo.com"
+                                       list="email-domain-suggestions"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                                <datalist id="email-domain-suggestions">
+                                    <option value="usuario@gmail.com"></option>
+                                    <option value="usuario@outlook.com"></option>
+                                    <option value="usuario@hotmail.com"></option>
+                                    <option value="usuario@yahoo.com"></option>
+                                    <option value="usuario@icloud.com"></option>
+                                    <option value="usuario@live.com"></option>
+                                    <option value="usuario@proton.me"></option>
+                                </datalist>
+                                <!-- Selector rápido de dominios válidos autorizados -->
+                                <div class="mt-1 flex flex-wrap items-center gap-1">
+                                    <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider mr-0.5">Dominios:</span>
+                                    <button type="button" onclick="AppUI.applyEmailDomain('@gmail.com')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">@gmail.com</button>
+                                    <button type="button" onclick="AppUI.applyEmailDomain('@outlook.com')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">@outlook.com</button>
+                                    <button type="button" onclick="AppUI.applyEmailDomain('@hotmail.com')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">@hotmail.com</button>
+                                    <button type="button" onclick="AppUI.applyEmailDomain('@yahoo.com')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">@yahoo.com</button>
+                                    <button type="button" onclick="AppUI.applyEmailDomain('@icloud.com')" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-md bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 transition-colors cursor-pointer">@icloud.com</button>
+                                </div>
+                                <p id="reg-email-hint" class="text-[9px] text-purple-600 font-semibold mt-1">✦ Aquí recibirás 2FA y comprobantes de tus transacciones</p>
+                                <div id="reg-email-domain-alert" class="hidden mt-1 p-2 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 text-[11px] font-bold flex items-center space-x-1.5 animate-cute-pop">
+                                    <span>⚠️</span>
+                                    <span id="reg-email-domain-alert-text">Alerta: No se permiten números ni letras al azar después del @. Utiliza un dominio válido (ej. @gmail.com, @outlook.com).</span>
+                                </div>
+                                <div id="reg-email-alert" class="hidden mt-1 p-2 bg-rose-50 border border-rose-200 rounded-lg text-rose-700 text-[11px] font-bold flex items-center space-x-1.5">
+                                    <span>⚠️</span>
+                                    <span id="reg-email-alert-text">Alerta: Este correo electrónico ya se encuentra registrado y en uso.</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Teléfono Móvil (10 dígitos) *</label>
+                                <input type="tel" id="reg-telefono" required maxlength="10" placeholder="Ej. 5512345678"
+                                       class="w-full px-3 py-2 text-xs input-y2k font-mono outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Contraseña de Acceso (mín. 6 caracteres) *</label>
+                            <div class="relative">
+                                <input type="password" id="reg-password" required minlength="6" maxlength="50" placeholder="••••••••"
+                                       class="w-full px-3 py-2 pr-10 text-xs input-y2k outline-none font-jakarta">
+                                <button type="button" onclick="AppUI.togglePasswordVisibility('reg-password', this)"
+                                        class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 transition-colors p-1.5 rounded-lg focus:outline-none flex items-center justify-center cursor-pointer"
+                                        title="Mostrar/ocultar contraseña">
+                                    <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <!-- Medidor de Fuerza de Contraseña Interactivo -->
+                            <div id="reg-pass-strength-container" class="mt-2 space-y-1.5 hidden">
+                                <div class="flex items-center justify-between text-[10px] font-bold">
+                                    <span class="text-slate-500 font-jakarta">Fuerza de la contraseña:</span>
+                                    <span id="reg-pass-strength-label" class="font-mono text-slate-400">Sin ingresar</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                    <div id="reg-pass-strength-bar" class="h-full bg-slate-300 transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1 text-[10px] font-jakarta">
+                                    <div id="reg-rule-len" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                        <span class="rule-icon font-bold">✕</span>
+                                        <span>Mínimo 6 caracteres</span>
+                                    </div>
+                                    <div id="reg-rule-upper" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                        <span class="rule-icon font-bold">✕</span>
+                                        <span>Al menos una mayúscula</span>
+                                    </div>
+                                    <div id="reg-rule-num" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                        <span class="rule-icon font-bold">✕</span>
+                                        <span>Un número o símbolo</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="button" onclick="AppUI.goToWizardStep(2)"
+                                    class="btn-cyber-cute w-full py-3 text-xs font-bold shadow-md shadow-purple-500/20">
+                                Siguiente: Domicilio ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- STEP 2: DOMICILIO OFICIAL (Automatizado con Código Postal) -->
+                    <div id="wizard-step-2" class="space-y-3.5 hidden">
+                        <div class="p-3 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-start gap-2.5">
+                            <span class="text-lg">📍</span>
+                            <div class="text-[11px] font-jakarta leading-snug">
+                                <span class="font-bold text-violet-900 block">Paso 2: Domicilio de Facturación</span>
+                                Ingresa tu <strong>Código Postal (5 dígitos)</strong> y autocompletaremos Estado, Municipio y catálogo de Colonias.
+                            </div>
+                        </div>
+
+                        <!-- CP Disparador -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-bold text-slate-700 font-jakarta">Código Postal (5 dígitos) *</label>
+                                <span id="cp-status-pill" class="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">5 dígitos</span>
+                            </div>
+                            <input type="text" id="reg-cp" required maxlength="5" placeholder="Ej. 06000 o 64000"
+                                   class="w-full px-4 py-2.5 text-sm input-y2k font-mono outline-none">
+                            <div id="cp-feedback" class="hidden mt-1.5 p-2 rounded-xl bg-purple-100/70 text-[11px] font-jakarta text-purple-900 flex items-center gap-2">
+                                <span>📍</span>
+                                <span id="cp-feedback-text">Ubicación detectada</span>
+                            </div>
+                        </div>
+
+                        <!-- Estado y Municipio (Catálogo en cascada y autocompletado por CP) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Estado *</label>
+                                <select id="reg-estado" required
+                                        class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white cursor-pointer">
+                                    <option value="">-- Selecciona Estado --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Municipio / Alcaldía *</label>
+                                <select id="reg-municipio" required
+                                        class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white cursor-pointer">
+                                    <option value="">-- Selecciona Municipio --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Colonia (Dropdown / Catálogo de colonias) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Colonia / Asentamiento *</label>
+                            <div id="colonia-select-wrap">
+                                <select id="reg-colonia-select" class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white">
+                                    <option value="">Selecciona tu colonia o ingresa CP</option>
+                                </select>
+                            </div>
+                            <input type="text" id="reg-colonia-text" placeholder="Ej. Centro"
+                                   class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta hidden mt-1">
+                        </div>
+
+                        <!-- Calle, Núm. Exterior, Núm. Interior -->
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Calle *</label>
+                                <input type="text" id="reg-calle" required maxlength="100" placeholder="Ej. Av. Hidalgo"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Núm. Ext. *</label>
+                                <input type="text" id="reg-num-ext" required maxlength="15" placeholder="Ej. 123"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Núm. Int.</label>
+                                <input type="text" id="reg-num-int" maxlength="15" placeholder="Ej. 2B (opc)"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                        </div>
+
+                        <!-- País -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">País</label>
+                            <input type="text" id="reg-pais" value="México" readonly
+                                   class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 text-slate-600 font-jakarta border border-dashed border-slate-300 outline-none">
+                        </div>
+
+                        <div class="flex items-center gap-3 pt-2">
+                            <button type="button" onclick="AppUI.goToWizardStep(1)"
+                                    class="w-1/3 py-3 text-xs font-bold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                                ⬅ Volver
+                            </button>
+                            <button type="button" onclick="AppUI.goToWizardStep(3)"
+                                    class="btn-cyber-cute flex-1 py-3 text-xs font-bold shadow-md shadow-purple-500/20">
+                                Siguiente: Cuenta ➔
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- STEP 3: CUENTA BANCARIA & CONFIRMACIÓN -->
+                    <div id="wizard-step-3" class="space-y-4 hidden">
+                        <div class="p-3 rounded-2xl bg-purple-50/70 border border-purple-100 flex items-start gap-2.5">
+                            <span class="text-lg">💳</span>
+                            <div class="text-[11px] font-jakarta leading-snug">
+                                <span class="font-bold text-violet-900 block">Paso 3: Apertura de Cuenta Débito</span>
+                                Se asignará tu número de cuenta bancaria y saldo inicial de apertura para operar de inmediato.
+                            </div>
+                        </div>
+
+                        <!-- Visual Card Preview -->
+                        <div class="p-4 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 text-white shadow-lg space-y-3 relative overflow-hidden border border-purple-400/30">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] font-mono font-bold tracking-wider uppercase text-purple-200">Cuenta Débito Digital Maestra</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● ACTIVA AL REGISTRAR</span>
+                            </div>
+                            <div>
+                                <span class="text-[9px] text-purple-300 block font-jakarta">Número de Cuenta Preasignado (16 dígitos)</span>
+                                <span id="reg-preview-cuenta" class="font-mono font-black text-lg tracking-widest text-white">4000 •••• •••• 9012</span>
+                            </div>
+                            <div class="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                                <div>
+                                    <span class="text-[9px] text-purple-300 block font-jakarta">Saldo Inicial de Apertura</span>
+                                    <span class="font-mono font-black text-emerald-400 text-sm">$10,000.00 MXN</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[9px] text-purple-300 block font-jakarta">Tipo</span>
+                                    <span class="font-mono text-purple-200 text-[11px]">Bancaria / SPEI</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Empleo y Capacidad Financiera (Catálogo de Ocupaciones y Rango de Montos de Operación) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Catálogo de Ocupación *</label>
+                                <select id="reg-ocupacion" required
+                                        class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white cursor-pointer">
+                                    <option value="">-- Selecciona tu Ocupación --</option>
+                                    <option value="Empleado / Asalariado">Empleado / Asalariado</option>
+                                    <option value="Profesionista Independiente">Profesionista Independiente</option>
+                                    <option value="Comerciante / Negocio Propio">Comerciante / Negocio Propio</option>
+                                    <option value="Empresario / Director">Empresario / Director</option>
+                                    <option value="Estudiante">Estudiante</option>
+                                    <option value="Servidor Público / Gobierno">Servidor Público / Gobierno</option>
+                                    <option value="Docente / Investigador">Docente / Investigador</option>
+                                    <option value="Sector Salud / Médico">Sector Salud / Médico</option>
+                                    <option value="Ingeniero / Desarrollador">Ingeniero / Desarrollador</option>
+                                    <option value="Jubilado / Pensionado">Jubilado / Pensionado</option>
+                                    <option value="Hogar">Hogar</option>
+                                    <option value="Técnico / Operativo">Técnico / Operativo</option>
+                                    <option value="Servicios Financieros / Bancario">Servicios Financieros / Bancario</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Empresa / Empleador *</label>
+                                <input type="text" id="reg-empresa" required placeholder="Ej. Independiente / GestoPago"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Rango de Monto de Operación / Ingreso Mensual *</label>
+                            <select id="reg-ingreso" required
+                                    class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white cursor-pointer">
+                                <option value="">-- Selecciona Rango de Monto de Operación --</option>
+                                <option value="5000">$0 - $5,000 MXN</option>
+                                <option value="10000" selected>$5,000 - $10,000 MXN</option>
+                                <option value="15000">$10,000 - $15,000 MXN</option>
+                                <option value="25000">$15,000 - $25,000 MXN</option>
+                                <option value="50000">$25,000 - $50,000 MXN</option>
+                                <option value="100000">$50,000 - $100,000 MXN</option>
+                                <option value="150000">Más de $100,000 MXN</option>
+                            </select>
+                        </div>
+
+                        <!-- Términos -->
+                        <label class="flex items-start gap-2.5 text-[11px] font-jakarta text-slate-600 cursor-pointer pt-1">
+                            <input type="checkbox" id="reg-terminos" required checked class="mt-0.5 rounded text-purple-600 focus:ring-purple-500">
+                            <span>Acepto los términos y condiciones de la cuenta bancaria digital y confirmo que los datos proporcionados son verídicos.</span>
+                        </label>
+
+                        <div class="flex items-center gap-3 pt-2">
+                            <button type="button" onclick="AppUI.goToWizardStep(2)"
+                                    class="w-1/3 py-3.5 text-xs font-bold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition">
+                                ⬅ Volver
+                            </button>
+                            <button type="submit" id="btn-register-submit"
+                                    class="btn-cyber-cute flex-1 py-3.5 text-xs font-bold shadow-md shadow-purple-500/25">
+                                ✦ Finalizar Registro y Abrir Cuenta
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- 2. APP VIEW (Authenticated) -->
+        <div id="view-app" class="hidden space-y-6">
+
+            <!-- Mandatory Profile / Address Completion Banner -->
+            <div id="banner-perfil-incompleto" class="y2k-glass p-4 sm:p-5 border border-pink-300/80 bg-gradient-to-r from-pink-50/90 via-purple-50/90 to-pink-50/90 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm animate-cute-pop hidden">
+                <div class="flex items-start sm:items-center space-x-3.5">
+                    <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pink-500 via-rose-500 to-fuchsia-500 text-white flex items-center justify-center font-black text-lg shadow-md shadow-pink-500/25 shrink-0">
+                        ⚠️
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h4 class="font-syne font-bold text-sm text-rose-950 leading-tight">Domicilio Oficial y Perfil Incompleto</h4>
+                            <span class="holo-pill text-[9px] font-mono font-bold px-2 py-0.5 rounded-full">Requerido para Pagar</span>
+                        </div>
+                        <p class="font-jakarta text-xs text-rose-800/80 mt-0.5 leading-snug">
+                            Para poder realizar pagos de servicios, es obligatorio registrar tu domicilio oficial y datos bancarios.
+                        </p>
+                    </div>
+                </div>
+                <button onclick="AppUI.openProfileModal()" class="btn-cyber-cute px-5 py-2.5 text-xs font-bold whitespace-nowrap shadow-md shadow-purple-500/20 shrink-0">
+                    Completar Domicilio Ahora ✦
+                </button>
+            </div>
+
+            <!-- SECTION A: CATALOG -->
+            <section id="sec-catalog" class="space-y-6">
+                <!-- Search and Categories -->
+                <div class="y2k-glass p-6 md:p-8 space-y-5">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <span class="holo-pill text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full">En Vivo</span>
+                                <h2 class="font-syne font-black text-2xl text-slate-900 tracking-tight">Catálogo de Servicios</h2>
+                            </div>
+                            <p class="text-xs text-slate-500 font-jakarta mt-1">Selecciona tu proveedor, valida tu referencia y paga con seguridad 2FA.</p>
+                        </div>
+                        <div class="w-full md:w-80">
+                            <input type="text" id="search-catalog" placeholder="🔍 Buscar servicio (Telcel, CFE, Telmex...)"
+                                   class="w-full px-4 py-2.5 text-xs input-y2k outline-none font-jakarta">
+                        </div>
+                    </div>
+
+                    <!-- Category Pills -->
+                    <div id="category-pills-container" class="flex flex-wrap gap-2 pt-3 border-t border-purple-100/60"></div>
+                </div>
+
+                <!-- Products Grid (Responsive full width auto-scaling) -->
+                <div id="catalog-cards-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-5"></div>
+            </section>
+
+            <!-- SECTION B: HISTORY -->
+            <section id="sec-history" class="hidden space-y-6">
+                <div class="y2k-glass p-6 flex items-center justify-between">
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="holo-pill text-[10px] font-mono font-bold uppercase px-2.5 py-0.5 rounded-full">Historial</span>
+                            <h2 class="font-syne font-black text-2xl text-slate-900 tracking-tight">Transacciones Realizadas</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 font-jakarta mt-1">Detalle y estado en tiempo real de todos tus pagos de servicios.</p>
+                    </div>
+                    <button onclick="AppUI.loadHistory()" class="btn-pastel-subtle px-4 py-2 text-xs font-bold flex items-center space-x-1.5">
+                        <span>↻</span>
+                        <span>Actualizar</span>
+                    </button>
+                </div>
+
+                <!-- Chips de Filtros Rápidos de Historial -->
+                <div class="flex flex-wrap items-center gap-2 px-1">
+                    <span class="text-xs font-bold text-slate-600 font-jakarta mr-1 flex items-center gap-1">
+                        <span>🔍</span>
+                        <span>Filtrar:</span>
+                    </span>
+                    <button type="button" id="history-filter-all" onclick="AppUI.filterHistory('all')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-600 text-white shadow-sm transition-all cursor-pointer">
+                        Todos
+                    </button>
+                    <button type="button" id="history-filter-month" onclick="AppUI.filterHistory('month')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 hover:bg-purple-200 transition-all cursor-pointer">
+                        Este Mes
+                    </button>
+                    <button type="button" id="history-filter-success" onclick="AppUI.filterHistory('success')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 hover:bg-purple-200 transition-all cursor-pointer">
+                        Exitosos
+                    </button>
+                    <button type="button" id="history-filter-failed" onclick="AppUI.filterHistory('failed')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 hover:bg-purple-200 transition-all cursor-pointer">
+                        No procesados (Estatus -1)
+                    </button>
+                </div>
+
+                <div class="y2k-glass overflow-hidden border border-purple-100/80">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-purple-100/40 text-[11px] font-bold text-slate-500 uppercase tracking-wider font-jakarta border-b border-purple-100/60">
+                                    <th class="py-3.5 px-4">Folio Transacción</th>
+                                    <th class="py-3.5 px-4">Servicio / Producto</th>
+                                    <th class="py-3.5 px-4">Referencia</th>
+                                    <th class="py-3.5 px-4">Monto</th>
+                                    <th class="py-3.5 px-4">Fecha / Hora</th>
+                                    <th class="py-3.5 px-4">Estado</th>
+                                    <th class="py-3.5 px-4 text-right">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="divide-y divide-purple-100/40"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- MODAL DE PAGO Y VALIDACIÓN DE REFERENCIAS -->
+    <div id="modal-pago" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="y2k-glass max-w-lg w-full overflow-hidden border border-white/90 shadow-2xl animate-cute-pop bg-white/95">
+            <!-- Modal Header -->
+            <div class="p-6 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white flex items-center justify-between">
+                <div class="flex items-center space-x-3.5">
+                    <div class="w-12 h-12 p-1.5 rounded-2xl bg-white shadow-md flex items-center justify-center shrink-0">
+                        <img id="modal-item-logo" class="max-h-full max-w-full object-contain" src="" alt="logo">
+                    </div>
+                    <div>
+                        <h3 id="modal-item-producto" class="font-syne font-black text-lg leading-tight text-white"></h3>
+                        <p id="modal-item-servicio" class="text-xs text-purple-100 font-jakarta"></p>
+                    </div>
+                </div>
+                <button onclick="AppUI.closePaymentModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
+            </div>
+
+            <!-- Modal Body Step 1: Validation -->
+            <div id="sec-step-1" class="p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span id="modal-item-categoria" class="holo-pill px-3 py-1 rounded-full text-[11px] font-bold"></span>
+                    <span class="text-[11px] font-mono text-purple-600 font-bold">Paso 1 de 2: Validación</span>
+                </div>
+
+                <p id="modal-item-descripcion" class="text-xs text-slate-600 font-jakarta bg-purple-50/70 p-3 rounded-xl border border-purple-100/70 leading-relaxed"></p>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Cuenta de Cargo</label>
+                    <input type="text" id="modal-input-cuenta" value="4000123456789012" readonly
+                           class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-purple-100 bg-purple-50/50 font-mono text-slate-700 cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Monto a Pagar (MXN)</label>
+                    <input type="number" id="modal-input-monto" step="0.01"
+                           class="w-full px-3.5 py-2.5 text-sm input-y2k font-mono font-bold text-slate-900">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Referencia / Teléfono / Contrato</label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="modal-input-referencia"
+                               class="flex-1 px-3.5 py-2.5 text-xs input-y2k font-mono"
+                               placeholder="Ingresa la referencia del recibo">
+                        <button type="button" onclick="AppUI.validateReference()"
+                                class="btn-cyber-cute px-4 py-2.5 text-xs font-bold">
+                            Validar ✦
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Validation Feedback -->
+                <div id="ref-validation-feedback"></div>
+
+                <div class="pt-4 border-t border-purple-100/60 flex justify-end space-x-3">
+                    <button onclick="AppUI.closePaymentModal()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition">Cancelar</button>
+                    <button id="btn-continuar-pago" disabled onclick="AppUI.proceedToConfirmation()"
+                            class="btn-cyber-cute px-5 py-2.5 text-xs font-bold">
+                        Continuar al Pago Seguro →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body Step 2: Confirmation & 2FA -->
+            <div id="sec-step-2" class="p-6 space-y-4 hidden">
+                <div class="bg-purple-50/60 border border-purple-200/80 rounded-2xl p-4 space-y-2 text-xs">
+                    <div class="flex items-center justify-between border-b border-purple-200/60 pb-1.5 mb-2">
+                        <h4 class="font-syne font-bold text-violet-900 text-sm">Resumen de la Transacción</h4>
+                        <span class="text-[10px] font-mono text-purple-600 font-bold">Paso 2 de 2: 2FA</span>
+                    </div>
+                    <div class="flex justify-between"><span class="text-slate-500">Servicio:</span><span id="sum-servicio" class="font-bold text-slate-800 font-jakarta"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Producto:</span><span id="sum-producto" class="font-bold text-slate-800 font-jakarta"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Referencia:</span><span id="sum-referencia" class="font-bold font-mono text-slate-900"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Cuenta debitada:</span><span id="sum-cuenta" class="font-bold font-mono text-slate-900"></span></div>
+                    <div class="flex justify-between border-t border-purple-200/70 pt-2 text-sm">
+                        <span class="font-bold text-slate-700">Total a Pagar:</span>
+                        <span id="sum-monto" class="font-mono font-black text-violet-900 text-base"></span>
+                    </div>
+                </div>
+
+                <!-- 2FA Section -->
+                <div class="border border-purple-100 rounded-2xl p-4 space-y-3 bg-white/70">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h5 class="text-xs font-bold text-slate-800 font-jakarta flex items-center gap-1.5">
+                                <span>Autorización de Compra</span>
+                                <span class="text-[9px] font-mono font-bold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200">Código por Correo</span>
+                            </h5>
+                            <p class="text-[11px] text-slate-500 font-jakarta mt-0.5">Te enviamos un código de seguridad de 6 dígitos a tu correo registrado para autorizar esta compra.</p>
+                        </div>
+                        <button type="button" id="btn-request-otp" onclick="AppUI.requestOtp()"
+                                class="btn-cyber-cute px-3 py-1.5 text-xs font-bold">
+                            Reenviar Código
+                        </button>
+                    </div>
+
+                    <div id="otp-status-msg"></div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Código de Seguridad (6 dígitos)</label>
+                        <input type="text" id="modal-input-otp" maxlength="6" placeholder="123456" autocomplete="off" inputmode="numeric" pattern="\d{6}"
+                               oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
+                               class="w-full text-center tracking-widest text-xl font-bold py-2.5 rounded-xl border border-purple-200 font-mono text-violet-900 input-y2k">
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-purple-100/60 flex justify-between">
+                    <button onclick="AppUI.backToStep1()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition">← Regresar</button>
+                    <button id="btn-confirm-payment" onclick="AppUI.confirmPayment()"
+                            class="btn-cyber-cute px-6 py-2.5 text-xs font-bold shadow-lg shadow-purple-500/25">
+                        Confirmar y Procesar Pago ✦
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE COMPROBANTE DIGITAL -->
+    <div id="modal-receipt" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="y2k-glass max-w-md w-full my-auto max-h-[92vh] overflow-y-auto p-6 sm:p-7 text-center space-y-4 border border-white/90 shadow-2xl bg-white/95 animate-cute-pop">
+            <div id="receipt-icon-container" class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-emerald-400 to-teal-500 text-white flex items-center justify-center mx-auto text-3xl font-black shadow-lg shadow-emerald-500/25">
+                <span id="receipt-icon-symbol">✓</span>
+            </div>
+            <h3 id="receipt-status-title" class="font-syne font-black text-2xl text-slate-900">¡Pago Exitoso!</h3>
+            <p id="receipt-status-msg" class="text-xs text-slate-600 font-jakarta leading-relaxed"></p>
+
+            <!-- CAJA DE ERROR Y RAZÓN DEL RECHAZO (GESTOPAGO) -->
+            <div id="receipt-error-box" class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-left text-xs space-y-1.5 hidden animate-cute-pop">
+                <div class="flex items-center space-x-2 text-rose-900 font-bold">
+                    <span class="text-base">⚠️</span>
+                    <span id="receipt-error-title">Rechazo de Proveedor GestoPago</span>
+                </div>
+                <div class="text-[11px] text-rose-800 font-jakarta leading-relaxed">
+                    <span class="font-bold">Razón del fallo:</span>
+                    <p id="receipt-error-reason" class="mt-0.5 text-xs font-medium bg-white/80 p-2.5 rounded-lg border border-rose-200/70 break-words text-rose-900"></p>
+                </div>
+                <p class="text-[10px] text-rose-700 italic pt-0.5">
+                    * Tu saldo bancario permanece intacto. No se ha realizado ningún cobro a tu cuenta.
+                </p>
+            </div>
+
+            <div class="receipt-card p-5 text-left text-xs space-y-2.5 font-jakarta">
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Folio Transacción:</span><span id="receipt-folio" class="font-mono font-bold text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-center gap-3"><span class="text-slate-400 shrink-0">Estatus:</span><span id="receipt-estatus" class="font-mono font-black px-2.5 py-0.5 rounded-lg text-xs text-right"></span></div>
+                <div class="flex justify-between items-center gap-3"><span class="text-slate-400 shrink-0">No. de Autorización:</span><span id="receipt-autorizacion" class="font-mono font-black text-purple-700 bg-purple-100/70 px-2 py-0.5 rounded-lg border border-purple-200 text-xs text-right break-all"></span></div>
+                <div class="flex justify-between items-center gap-3"><span class="text-slate-400 shrink-0">No. de Verificación:</span><span id="receipt-verificacion" class="font-mono font-black text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-lg border border-indigo-200 text-xs text-right break-all"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Servicio:</span><span id="receipt-servicio" class="font-bold text-slate-900 text-right break-words min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Producto:</span><span id="receipt-producto" class="font-bold text-purple-950 text-right break-words min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Código UPC:</span><span id="receipt-upc" class="font-mono font-bold text-slate-800 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Mensaje Operación:</span><span id="receipt-mensaje-detalle" class="font-bold text-emerald-700 text-right break-words min-w-0 leading-snug"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Referencia:</span><span id="receipt-referencia" class="font-mono text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Cuenta debitada:</span><span id="receipt-cuenta" class="font-mono text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-center gap-3 border-t border-purple-100 pt-2"><span id="receipt-monto-label" class="text-slate-700 font-bold shrink-0">Importe Pagado:</span><span id="receipt-monto" class="font-mono font-black text-emerald-600 text-base text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span id="receipt-saldo-label" class="text-slate-400 shrink-0">Nuevo Saldo:</span><span id="receipt-nuevo-saldo" class="font-mono font-bold text-slate-800 text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Fecha / Hora:</span><span id="receipt-fecha" class="text-slate-500 font-mono text-[11px] text-right"></span></div>
+                <div class="pt-2 border-t border-dashed border-purple-200">
+                    <span class="text-[10px] font-bold text-slate-500 block uppercase">Aclaraciones y Reclamos:</span>
+                    <p id="receipt-leyenda" class="text-[10px] text-slate-600 italic mt-0.5 leading-tight"></p>
+                </div>
+            </div>
+
+            <div id="receipt-email-notice" class="p-2.5 rounded-xl bg-purple-50/90 border border-purple-200/80 flex items-center space-x-2 text-purple-900 text-xs font-jakarta">
+                <span class="text-sm">✉️</span>
+                <span id="receipt-email-notice-text" class="font-semibold">Comprobante digital enviado a tu correo electrónico registrado</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                <button type="button" onclick="window.print()" class="btn-pastel-subtle py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4 text-purple-700 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    <span>Imprimir</span>
+                </button>
+                <button type="button" onclick="AppUI.downloadReceiptPdf()" class="btn-pastel-subtle py-2.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4 text-purple-700 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    <span>Descargar PDF</span>
+                </button>
+                <button type="button" onclick="AppUI.shareReceipt()" class="btn-pastel-subtle py-2.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg class="w-4 h-4 text-indigo-700 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
+                    </svg>
+                    <span>Compartir</span>
+                </button>
+            </div>
+            <button type="button" onclick="AppUI.closeReceiptModal()" class="btn-cyber-cute w-full py-3 text-xs font-bold shadow-md shadow-purple-500/20 cursor-pointer">
+                Aceptar ✦
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL PARA COMPARTIR COMPROBANTE -->
+    <div id="modal-share-receipt" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[70] flex items-end sm:items-center justify-center sm:p-4 overflow-y-auto hidden">
+        <div class="y2k-glass w-full sm:max-w-sm sm:my-auto p-5 text-left space-y-3.5 border border-white/90 relative shadow-2xl bg-white/95 animate-cute-pop rounded-t-3xl sm:rounded-2xl">
+            <div class="flex items-center justify-between border-b border-purple-100 pb-2.5">
+                <!-- drag handle visible only on mobile -->
+                <div class="sm:hidden absolute left-1/2 -translate-x-1/2 top-2 w-10 h-1 bg-slate-300 rounded-full"></div>
+                <div>
+                    <h4 class="font-syne font-black text-base text-slate-900">Compartir Comprobante</h4>
+                    <p class="text-[11px] text-slate-500 font-jakarta">Elige cómo deseas compartir o copiar el resumen del ticket.</p>
+                </div>
+                <button type="button" onclick="AppUI.closeShareModal()" class="w-7 h-7 rounded-full bg-purple-50 text-slate-400 hover:text-slate-700 text-lg font-bold flex items-center justify-center">&times;</button>
+            </div>
+
+            <textarea id="share-receipt-preview" readonly rows="6"
+                      class="w-full p-2.5 text-[11px] font-mono bg-purple-50/60 border border-purple-200/80 rounded-xl text-slate-800 focus:outline-none resize-none"></textarea>
+
+            <!-- Primary actions: 2-col grid on mobile, same on desktop -->
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-share-copy" onclick="AppUI.copyShareText()"
+                        class="btn-cyber-cute py-3 px-3 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📋</span>
+                    <span>Copiar texto</span>
+                </button>
+                <a id="btn-share-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
+                   class="py-3 px-3 text-xs font-bold rounded-xl bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer">
+                    <span>💬</span>
+                    <span>WhatsApp</span>
+                </a>
+                <!-- "Más apps" shown via JS when navigator.share is available (always on Android) -->
+                <button type="button" id="btn-share-native" onclick="AppUI.nativeShareReceipt()"
+                        class="py-3 px-3 text-xs font-bold rounded-xl bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white flex items-center justify-center gap-1.5 transition cursor-pointer hidden">
+                    <span>↗️</span>
+                    <span>Más apps</span>
+                </button>
+                <a id="btn-share-email" href="#" target="_blank" rel="noopener noreferrer"
+                   onclick="AppUI.showToast('Abriendo correo con tu comprobante listo para enviar', 'info')"
+                   class="py-3 px-3 text-xs font-bold rounded-xl bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 text-indigo-700 border border-indigo-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <span>✉️</span>
+                    <span>Correo</span>
+                </a>
+            </div>
+            <div class="flex items-center justify-center gap-3 pt-1 text-[11px] text-slate-400 font-jakarta">
+                <span>Otros:</span>
+                <a id="btn-share-outlook" href="#" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline font-semibold">Outlook Web</a>
+                <span>·</span>
+                <a id="btn-share-mailto" href="#" class="text-slate-500 hover:underline">App de correo</a>
+            </div>
+            <!-- Bottom safe area for mobile notch -->
+            <div class="h-2 sm:hidden"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE DETALLE DE TRANSACCIÓN -->
+    <div id="modal-detalle" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto hidden">
+        <div class="y2k-glass max-w-md w-full my-auto max-h-[92vh] overflow-y-auto p-6 text-left space-y-4 border border-white/90 shadow-2xl bg-white/95 animate-cute-pop">
+            <div class="flex items-center justify-between pb-3 border-b border-purple-100">
+                <h3 class="font-syne font-black text-base text-slate-900">Detalle de Transacción</h3>
+                <button onclick="AppUI.closeDetailModal()" class="w-7 h-7 rounded-full bg-purple-50 text-slate-400 hover:text-slate-700 text-lg font-bold flex items-center justify-center">&times;</button>
+            </div>
+
+            <div class="text-xs space-y-2.5 font-jakarta">
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Folio:</span><span id="dtl-folio" class="font-mono font-bold text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-center gap-3"><span class="text-slate-400 shrink-0">No. de Autorización:</span><span id="dtl-autorizacion" class="font-mono font-black text-purple-700 bg-purple-100/70 px-2 py-0.5 rounded-lg border border-purple-200 text-xs text-right break-all"></span></div>
+                <div class="flex justify-between items-center gap-3"><span class="text-slate-400 shrink-0">No. de Verificación:</span><span id="dtl-verificacion" class="font-mono font-black text-indigo-700 bg-indigo-100/70 px-2 py-0.5 rounded-lg border border-indigo-200 text-xs text-right break-all"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Estado:</span><span id="dtl-estado" class="font-bold text-violet-700 text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Servicio:</span><span id="dtl-servicio" class="font-bold text-slate-900 text-right break-words min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Producto:</span><span id="dtl-producto" class="font-bold text-slate-900 text-right break-words min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Referencia:</span><span id="dtl-referencia" class="font-mono text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Importe:</span><span id="dtl-monto" class="font-mono font-black text-slate-900 text-sm text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Cuenta de cargo:</span><span id="dtl-cuenta" class="font-mono text-slate-900 text-right break-all min-w-0"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Saldo Anterior:</span><span id="dtl-saldo-ant" class="font-mono text-slate-700 text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Nuevo Saldo:</span><span id="dtl-saldo-nuevo" class="font-mono font-bold text-emerald-600 text-right"></span></div>
+                <div class="flex justify-between items-start gap-3"><span class="text-slate-400 shrink-0">Fecha / Hora:</span><span id="dtl-fecha" class="font-mono text-slate-500 text-[11px] text-right"></span></div>
+                <div class="p-3 bg-purple-50/60 rounded-xl border border-purple-100 text-slate-700 mt-2">
+                    <span class="font-bold block text-[10px] text-purple-600 uppercase tracking-wider mb-0.5">Mensaje del Proveedor:</span>
+                    <span id="dtl-mensaje" class="text-xs break-words"></span>
+                </div>
+            </div>
+
+            <button onclick="AppUI.closeDetailModal()" class="btn-cyber-cute w-full py-2.5 text-xs font-bold">
+                Cerrar Detalle
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE MI PERFIL Y DOMICILIO (Requerido para habilitar pagos) -->
+    <div id="modal-perfil" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden overflow-y-auto">
+        <div class="y2k-glass max-w-2xl w-full my-6 overflow-hidden border border-white/90 shadow-2xl bg-white/95 animate-cute-pop">
+            <!-- Modal Header -->
+            <div class="p-6 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white flex items-center justify-between">
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <span class="holo-pill text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full">Expediente Completo</span>
+                        <h3 class="font-syne font-black text-xl text-white">Mi Perfil, Datos Bancarios & Domicilio</h3>
+                    </div>
+                    <p class="text-xs text-purple-100 font-jakarta mt-1">Consulta tu cuenta bancaria y actualiza tus datos oficiales de facturación e identidad.</p>
+                </div>
+                <button onclick="AppUI.closeProfileModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
+            </div>
+
+            <!-- View Switcher Tabs (Formulario vs JSON) -->
+            <div class="px-6 pt-4 pb-2 flex items-center justify-between border-b border-purple-100/80">
+                <div class="flex space-x-2">
+                    <button type="button" id="prof-tab-btn-form" onclick="AppUI.switchProfileView('form')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-violet-100 text-violet-800 border border-violet-200/80 transition">
+                        Formulario Guiado
+                    </button>
+                    <button type="button" id="prof-tab-btn-json" onclick="AppUI.switchProfileView('json')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-500 hover:text-slate-800 border border-transparent transition">
+                        Vista JSON ✦
+                    </button>
+                </div>
+                <span class="text-[10px] font-mono text-purple-600 font-bold">Validación Estricta Activa</span>
+            </div>
+
+            <div class="p-6 space-y-4 max-h-[72vh] overflow-y-auto">
+                <!-- FORM VIEW -->
+                <form id="form-perfil" class="space-y-4">
+
+                    <!-- AVISO REGULATORIO DE SEGURIDAD (CNBV, SAT & RENAPO) -->
+                    <div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200/90 flex items-start space-x-3 text-amber-950 shadow-sm">
+                        <span class="text-base shrink-0 mt-0.5">🔒</span>
+                        <div class="text-[11px] font-jakarta leading-relaxed">
+                            <span class="font-bold text-amber-900 block mb-0.5">Regulación Bancaria y Fiscal (CNBV, SAT & RENAPO):</span>
+                            Por normativa y prevención de fraudes, tu <strong>Nombre Oficial</strong>, <strong>CURP</strong>, <strong>RFC (SAT)</strong>, <strong>Fecha de Nacimiento</strong>, <strong>Número de Cuenta</strong> y <strong>CLABE</strong> son inmutables tras la verificación inicial. Puedes actualizar tu <strong>domicilio oficial</strong>, <strong>teléfonos de contacto</strong>, <strong>ocupación / ingresos</strong> y <strong>estado civil</strong>.
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 1: DATOS BANCARIOS Y FINANCIEROS -->
+                    <div class="p-5 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 text-white shadow-xl space-y-3.5 relative overflow-hidden border border-purple-400/30">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-base">💳</span>
+                                <span class="text-[11px] font-mono font-bold tracking-wider uppercase text-purple-200">Cuenta Débito Digital Maestra</span>
+                            </div>
+                            <span id="prof-banco-estatus" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● ACTIVA</span>
+                        </div>
+
+                        <!-- Card Number with Copy -->
+                        <div class="pt-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] text-purple-300 font-jakarta block">Número de Cuenta Bancaria (16 dígitos)</span>
+                                <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/10 text-purple-200 border border-white/20">🔒 Asignado por Banco</span>
+                            </div>
+                            <div class="flex items-center space-x-3 mt-1">
+                                <span id="prof-banco-cuenta" class="font-mono font-black text-xl tracking-widest text-white">4000 •••• •••• 9012</span>
+                                <button type="button" onclick="AppUI.copyToClipboard(document.getElementById('prof-banco-cuenta-raw').value, 'Número de cuenta copiado al portapapeles')"
+                                        title="Copiar número de cuenta" class="px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/25 text-xs font-mono font-bold transition flex items-center space-x-1">
+                                    <span>📋</span>
+                                    <span class="text-[10px]">Copiar</span>
+                                </button>
+                                <input type="hidden" id="prof-banco-cuenta-raw" value="">
+                            </div>
+                        </div>
+
+                        <!-- Saldo y CLABE -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/10">
+                            <div>
+                                <span class="text-[10px] text-purple-300 font-jakarta block">Saldo Disponible</span>
+                                <div class="flex items-center space-x-2 mt-0.5">
+                                    <span id="prof-banco-saldo" class="font-mono font-black text-lg text-emerald-400">$10,000.00 MXN</span>
+                                    <span class="text-[9px] font-mono text-emerald-300/80 bg-emerald-500/10 px-1.5 py-0.5 rounded">🔒 En vivo</span>
+                                </div>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-purple-300 font-jakarta block">CLABE Interbancaria (SPEI - 18 dígitos)</span>
+                                <div class="flex items-center space-x-2 mt-0.5">
+                                    <span id="prof-banco-clabe" class="font-mono text-xs text-purple-100 font-bold tracking-wider">012180040001234567</span>
+                                    <button type="button" onclick="AppUI.copyToClipboard(document.getElementById('prof-banco-clabe').innerText, 'CLABE interbancaria copiada')"
+                                            class="text-xs hover:text-white transition" title="Copiar CLABE">📋</button>
+                                    <span class="text-[9px] font-mono text-purple-300/80 bg-white/10 px-1.5 py-0.5 rounded">🔒 SPEI</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Empleo y Capacidad Financiera (Editables) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/10">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[10px] font-bold text-purple-200 font-jakarta">Empresa / Empleador</label>
+                                    <span class="text-[9px] font-mono font-bold text-purple-300">✏️ Editable</span>
+                                </div>
+                                <input type="text" id="prof-empresa" maxlength="100" placeholder="Ej. GestoPago / Independiente"
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-white/10 border border-white/20 text-white placeholder-purple-300/40 outline-none font-jakarta focus:border-purple-300">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[10px] font-bold text-purple-200 font-jakarta">Ingreso Mensual (MXN)</label>
+                                    <span class="text-[9px] font-mono font-bold text-purple-300">✏️ Editable</span>
+                                </div>
+                                <input type="number" id="prof-ingreso" step="100" min="1" placeholder="Ej. 25000"
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-white/10 border border-white/20 text-white placeholder-purple-300/40 outline-none font-mono focus:border-purple-300">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 2: IDENTIDAD OFICIAL Y FISCAL (KYC) -->
+                    <div class="p-4 rounded-2xl bg-purple-50/50 border border-purple-100/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-syne font-bold text-xs text-violet-900 uppercase tracking-wider flex items-center space-x-1.5">
+                                <span>🪪</span>
+                                <span>Identidad Oficial y Fiscal (KYC)</span>
+                            </h4>
+                            <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full border border-amber-300/80">
+                                🔒 Protegido por Ley
+                            </span>
+                        </div>
+
+                        <!-- Nombre Oficial y Correo -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Nombre Oficial del Titular</label>
+                                    <span class="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">🔒 INE/RENAPO</span>
+                                </div>
+                                <input type="text" id="prof-nombre-completo" readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-jakarta font-bold cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Correo Electrónico Vinculado</label>
+                                    <span class="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">🔒 Acceso & 2FA</span>
+                                </div>
+                                <input type="email" id="prof-correo" readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-mono cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- RFC y CURP (Regulación SAT / RENAPO) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">RFC Oficial (SAT)</label>
+                                    <span class="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">🔒 No editable (SAT)</span>
+                                </div>
+                                <input type="text" id="prof-rfc" readonly maxlength="13" placeholder="Sin RFC registrado"
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-mono uppercase cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">CURP Oficial (RENAPO)</label>
+                                    <span class="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">🔒 No editable (RENAPO)</span>
+                                </div>
+                                <input type="text" id="prof-curp" readonly maxlength="18" placeholder="Sin CURP registrada"
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-mono uppercase cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Nacimiento, Sexo, Nacionalidad, Estado Civil -->
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Fecha Nacimiento</label>
+                                    <span class="text-[9px] font-mono font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-300">🔒 INE</span>
+                                </div>
+                                <input type="date" id="prof-nacimiento" readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-mono cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Sexo</label>
+                                    <span class="text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-300">🔒 Fijo</span>
+                                </div>
+                                <input type="text" id="prof-sexo" readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-jakarta cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Nacionalidad</label>
+                                    <span class="text-[9px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-300">🔒 Fijo</span>
+                                </div>
+                                <input type="text" id="prof-nacionalidad" readonly
+                                       class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100/90 text-slate-600 font-jakarta cursor-not-allowed select-none border border-dashed border-slate-300 focus:outline-none">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[11px] font-bold text-slate-700 font-jakarta">Estado Civil *</label>
+                                    <span class="text-[9px] font-mono font-bold text-violet-700 bg-violet-100 px-1.5 py-0.2 rounded border border-violet-200">✏️ Editable</span>
+                                </div>
+                                <select id="prof-estado-civil" class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta bg-white">
+                                    <option value="Soltero">Soltero</option>
+                                    <option value="Casado">Casado</option>
+                                    <option value="Divorciado">Divorciado</option>
+                                    <option value="Viudo">Viudo</option>
+                                    <option value="Union libre">Unión libre</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 3: DOMICILIO OFICIAL DE FACTURACIÓN (Todos editables) -->
+                    <div class="p-4 rounded-2xl bg-purple-50/50 border border-purple-100/80 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-syne font-bold text-xs text-violet-900 uppercase tracking-wider flex items-center space-x-1.5">
+                                <span>📍</span>
+                                <span>Domicilio Oficial de Facturación</span>
+                            </h4>
+                            <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-violet-700 bg-violet-100/80 px-2 py-0.5 rounded-full border border-violet-200">
+                                ✏️ Todos los campos editables
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Calle *</label>
+                                <input type="text" id="prof-calle" required maxlength="100" placeholder="Ej. Av. Insurgentes Sur"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Núm. Exterior *</label>
+                                <input type="text" id="prof-num-ext" required maxlength="15" placeholder="Ej. 123"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Núm. Interior</label>
+                                <input type="text" id="prof-num-int" maxlength="15" placeholder="Ej. 4B (opcional)"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Colonia *</label>
+                                <input type="text" id="prof-colonia" required maxlength="80" placeholder="Ej. Del Valle"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Municipio / Alcaldía *</label>
+                                <input type="text" id="prof-municipio" required maxlength="80" placeholder="Ej. Benito Juarez"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Estado *</label>
+                                <input type="text" id="prof-estado" required maxlength="80" placeholder="Ej. CDMX"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Código Postal (5 dígitos) *</label>
+                                <input type="text" id="prof-cp" required maxlength="5" placeholder="Ej. 03100"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">País *</label>
+                            <input type="text" id="prof-pais" required maxlength="60" value="Mexico"
+                                   class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 4: DATOS DE CONTACTO Y OCUPACIÓN -->
+                    <div class="p-4 rounded-2xl bg-white border border-purple-100 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-syne font-bold text-xs text-violet-900 uppercase tracking-wider flex items-center space-x-1.5">
+                                <span>📞</span>
+                                <span>Datos de Contacto y Ocupación</span>
+                            </h4>
+                            <span class="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-violet-700 bg-violet-100/80 px-2 py-0.5 rounded-full border border-violet-200">
+                                ✏️ Editables
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Teléfono Móvil (10 dígitos) *</label>
+                                <input type="text" id="prof-tel" required maxlength="10" placeholder="Ej. 5512345678"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Teléfono Alternativo (10 dígitos)</label>
+                                <input type="text" id="prof-tel-alt" maxlength="10" placeholder="Ej. 5587654321 (opcional)"
+                                       class="w-full px-3 py-2 text-xs input-y2k outline-none font-mono">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-700 mb-1 font-jakarta">Ocupación / Actividad Económica *</label>
+                            <input type="text" id="prof-ocupacion" required maxlength="80" placeholder="Ej. Profesionista / Empleado / Comerciante"
+                                   class="w-full px-3 py-2 text-xs input-y2k outline-none font-jakarta">
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-purple-100/60 flex items-center justify-between">
+                        <button type="button" onclick="AppUI.closeProfileModal()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800">
+                            Cerrar
+                        </button>
+                        <button type="submit" id="btn-save-profile" class="btn-cyber-cute px-6 py-2.5 text-xs font-bold shadow-md shadow-purple-500/20">
+                            Guardar Cambios de Perfil ✦
+                        </button>
+                    </div>
+                </form>
+
+                <!-- JSON VIEW (Sincronizado con Campos Protegidos) -->
+                <div id="prof-view-json" class="hidden space-y-3">
+                    <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200/70 text-xs text-slate-700 font-jakarta leading-relaxed">
+                        <p class="font-bold text-purple-900 mb-1">✦ Vista y Sincronización JSON:</p>
+                        <p class="text-[11px] text-slate-600">
+                            Los campos marcados con <code class="font-mono text-purple-700 font-bold bg-purple-100/70 px-1 py-0.5 rounded">[PROTEGIDO_NO_EDITABLE]</code> están resguardados por normativas CNBV, SAT y RENAPO. Puedes modificar los bloques de domicilio, contacto, empleo y estado civil directamente en formato JSON.
+                        </p>
+                    </div>
+                    <textarea id="prof-json-editor" rows="15" spellcheck="false"
+                              class="w-full p-3.5 rounded-2xl bg-slate-900 text-purple-300 font-mono text-xs leading-relaxed outline-none border border-purple-300/30 focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20"></textarea>
+                    <div class="flex justify-between items-center pt-2">
+                        <button type="button" onclick="AppUI.syncJsonToForm()" class="btn-pastel-subtle px-4 py-2 text-xs font-bold">
+                            ← Cargar JSON al Formulario
+                        </button>
+                        <button type="button" onclick="AppUI.saveProfileFromJson()" class="btn-cyber-cute px-5 py-2 text-xs font-bold">
+                            Guardar desde JSON ✦
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL RECUPERACIÓN DE CONTRASEÑA CON 2FA (GOOGLE AUTHENTICATOR / OTP) -->
+    <div id="modal-forgot-password" class="fixed inset-0 bg-slate-900/50 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="y2k-glass max-w-lg w-full overflow-hidden border border-white/90 shadow-2xl bg-white/95 animate-cute-pop">
+            
+            <!-- Modal Header -->
+            <div class="p-6 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white flex items-center justify-between">
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <span class="holo-pill text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full">2FA Obligatorio</span>
+                        <h3 class="font-syne font-black text-xl text-white">Recuperar Contraseña</h3>
+                    </div>
+                    <p class="text-xs text-purple-100 font-jakarta mt-1">Doble Factor de Autenticación con Google Authenticator</p>
+                </div>
+                <button type="button" onclick="AppUI.closeForgotPasswordModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center text-lg font-bold transition">&times;</button>
+            </div>
+
+            <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                <!-- PASO 1: Identificación y Doble Factor (2FA) -->
+                <div id="forgot-step-1" class="space-y-4">
+                    <div class="p-3 bg-purple-50 rounded-2xl border border-purple-200/70 text-xs text-slate-700 leading-relaxed">
+                        <p class="font-bold text-purple-900 mb-1">🔐 Seguridad de Acceso:</p>
+                        <p class="text-[11px] text-slate-600">Para restablecer tu contraseña, verifica tu identidad ingresando el código de 6 dígitos desde tu aplicación <b>Google Authenticator</b> o mediante el código alternativo enviado a tu correo.</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Correo Electrónico Registrado *</label>
+                        <div class="flex gap-2">
+                            <input type="email" id="forgot-email" required autocomplete="off"
+                                   class="flex-1 px-4 py-2.5 text-sm input-y2k outline-none"
+                                   placeholder="tu@correo.com">
+                            <button type="button" id="btn-forgot-request-2fa" onclick="AppUI.handleForgotRequest2FA()"
+                                    class="btn-cyber-cute px-4 py-2.5 text-xs font-bold whitespace-nowrap shadow-sm">
+                                Solicitar 2FA ✦
+                            </button>
+                        </div>
+                        <p id="forgot-email-feedback" class="text-[11px] mt-1 text-slate-500"></p>
+                    </div>
+
+                    <!-- Panel Google Authenticator con QR y Verificación -->
+                    <div id="forgot-2fa-panel" class="hidden space-y-3 pt-3 border-t border-purple-100">
+                        <div class="p-4 rounded-2xl bg-gradient-to-b from-purple-50/80 to-fuchsia-50/50 border border-purple-200/80 space-y-3 text-center">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-purple-900 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    Google Authenticator (RFC 6238)
+                                </span>
+                                <span class="text-[10px] font-mono text-purple-700 bg-purple-200/70 px-2 py-0.5 rounded-full font-bold">TOTP 30s</span>
+                            </div>
+
+                            <!-- QR Code Box Centrado y de Alta Definición -->
+                            <div class="flex flex-col items-center justify-center space-y-2.5">
+                                <div class="p-3 bg-white rounded-2xl border-2 border-purple-200 shadow-md inline-block">
+                                    <div id="forgot-qr-container" class="flex items-center justify-center min-w-[190px] min-h-[190px]">
+                                        <img id="forgot-qr-img" src="" alt="Código QR Google Authenticator" class="w-[190px] h-[190px] object-contain">
+                                    </div>
+                                </div>
+                                <div class="space-y-1 max-w-xs mx-auto">
+                                    <p class="text-xs font-bold text-slate-800 font-jakarta">1. Escanea este código QR con Google Authenticator</p>
+                                    <p class="text-[11px] text-slate-500 leading-snug">
+                                        Abre la app en tu celular, toca <b>+</b> y selecciona <b>Escanear un código QR</b>.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-purple-100 text-[11px] text-purple-700 font-medium flex items-center justify-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-purple-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                                </svg>
+                                <span>También puedes usar el código de 6 dígitos enviado a tu correo</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Código de Verificación (6 dígitos numéricos) *</label>
+                            <input type="text" id="forgot-code-input" maxlength="6" inputmode="numeric" pattern="\d{6}" autocomplete="off"
+                                   oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
+                                   class="w-full text-center tracking-[0.4em] font-mono text-xl py-3 px-4 input-y2k outline-none font-bold text-violet-900"
+                                   placeholder="••••••">
+                            <p class="text-[10px] text-slate-400 text-center mt-1">Ingresa el código activo en Google Authenticator o de tu correo.</p>
+                        </div>
+
+                        <button type="button" id="btn-forgot-verify-code" onclick="AppUI.handleForgotVerify2FA()"
+                                class="btn-cyber-cute w-full py-3 text-xs font-bold shadow-md shadow-purple-500/20">
+                            Verificar Código 2FA ✦
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 2: Nueva Contraseña (visible tras validar código) -->
+                <div id="forgot-step-2" class="space-y-4 hidden">
+                    <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-2 text-emerald-800 text-xs">
+                        <span class="text-base font-bold">✓</span>
+                        <span><b>Doble Factor Verificado.</b> Ahora ingresa y confirma tu nueva contraseña de acceso.</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Nueva Contraseña (mín. 6 caracteres) *</label>
+                        <div class="relative">
+                            <input type="password" id="forgot-new-password" required minlength="6" maxlength="50" autocomplete="new-password"
+                                   class="w-full px-4 py-3 pr-11 text-sm input-y2k outline-none"
+                                   placeholder="••••••••">
+                            <button type="button" onclick="AppUI.togglePasswordVisibility('forgot-new-password', this)"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 transition-colors p-1.5 rounded-lg focus:outline-none flex items-center justify-center cursor-pointer"
+                                    title="Mostrar/ocultar contraseña">
+                                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <!-- Medidor Dinámico en Recuperación -->
+                        <div id="forgot-pass-strength-container" class="mt-2 space-y-1.5 hidden">
+                            <div class="flex items-center justify-between text-[10px] font-bold">
+                                <span class="text-slate-500 font-jakarta">Fuerza:</span>
+                                <span id="forgot-pass-strength-label" class="font-mono text-slate-400">Sin ingresar</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                <div id="forgot-pass-strength-bar" class="h-full bg-slate-300 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 pt-1 text-[10px] font-jakarta">
+                                <div id="forgot-rule-len" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                    <span class="rule-icon font-bold">✕</span>
+                                    <span>Mínimo 6 caracteres</span>
+                                </div>
+                                <div id="forgot-rule-upper" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                    <span class="rule-icon font-bold">✕</span>
+                                    <span>Al menos una mayúscula</span>
+                                </div>
+                                <div id="forgot-rule-num" class="flex items-center space-x-1 text-slate-400 transition-colors">
+                                    <span class="rule-icon font-bold">✕</span>
+                                    <span>Un número o símbolo</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1 font-jakarta">Confirmar Nueva Contraseña *</label>
+                        <div class="relative">
+                            <input type="password" id="forgot-confirm-password" required minlength="6" maxlength="50" autocomplete="new-password"
+                                   class="w-full px-4 py-3 pr-11 text-sm input-y2k outline-none"
+                                   placeholder="••••••••">
+                            <button type="button" onclick="AppUI.togglePasswordVisibility('forgot-confirm-password', this)"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-purple-600 transition-colors p-1.5 rounded-lg focus:outline-none flex items-center justify-center cursor-pointer"
+                                    title="Mostrar/ocultar contraseña">
+                                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <button type="button" onclick="AppUI.closeForgotPasswordModal()" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800">
+                            Cancelar
+                        </button>
+                        <button type="button" id="btn-forgot-submit-new-pass" onclick="AppUI.handleForgotChangePassword()"
+                                class="btn-cyber-cute px-6 py-3 text-xs font-bold shadow-md shadow-purple-500/20">
+                            Actualizar Contraseña ✦
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ALERTA PREVENTIVA DE INACTIVIDAD (Countdown Warning 60 segundos) -->
+    <div id="modal-session-warning" class="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-[70] flex items-center justify-center p-4 hidden">
+        <div class="y2k-glass max-w-sm w-full p-6 text-center space-y-4 border border-amber-300 shadow-2xl bg-white/95 animate-cute-pop">
+            <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-amber-500/25">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="font-syne font-black text-xl text-slate-900">Alerta de Inactividad</h3>
+            <p class="text-xs text-slate-600 font-jakarta leading-relaxed">
+                Tu sesión está por expirar en <span id="warning-countdown-seconds" class="font-mono font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md text-sm">0:59</span> por inactividad.<br>
+                ¿Deseas continuar navegando?
+            </p>
+            <div class="flex space-x-2.5 pt-2">
+                <button type="button" onclick="AuthManager.logout()" class="btn-pastel-subtle flex-1 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-800 cursor-pointer">
+                    Cerrar ahora
+                </button>
+                <button type="button" onclick="AuthManager.renewSession()" class="btn-cyber-cute flex-1 py-2.5 text-xs font-bold shadow-md shadow-purple-500/20 cursor-pointer">
+                    Mantener sesión activa ✦
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/qrcode.min.js?v=2"></script>
+    <script src="js/app.js?v=mobile4"></script>
+</body>
+</html>
