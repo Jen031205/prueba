@@ -175,7 +175,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void solicitarRecuperacionPasswordEnviaCodigoSinRevelarSecretoTotp() {
+    void solicitarRecuperacionPasswordExitosoGeneraTotpSecretYQrYEnviaCorreo() {
         com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest req =
                 new com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest("admin@banco.com");
 
@@ -188,16 +188,16 @@ class AuthServiceTest {
 
         assertNotNull(res);
         assertEquals("admin@banco.com", res.getCorreo());
-        assertNull(res.getTotpSecret());
-        assertNull(res.getTotpQrUrl());
-        assertNull(res.getTotpUri());
+        assertNotNull(res.getTotpSecret());
+        assertNotNull(res.getTotpQrUrl());
+        assertTrue(res.getTotpUri().contains("otpauth://totp/"));
         assertTrue(res.isCodigoEnviadoCorreo());
         verify(dobleAutenticacionService).enviarCodigoRecuperacionPassword(
                 eq("admin@banco.com"), eq("Administrador"), anyString());
     }
 
     @Test
-    void solicitarRecuperacionPasswordFallaSiNoPuedeEnviarCodigoYNoHayTotpConfigurado() {
+    void solicitarRecuperacionPasswordContinuaConTotpSiFallaEnvioCorreo() {
         com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest req =
                 new com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest("admin@banco.com");
         when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
@@ -205,10 +205,11 @@ class AuthServiceTest {
                 .when(dobleAutenticacionService)
                 .enviarCodigoRecuperacionPassword(eq("admin@banco.com"), eq("Administrador"), anyString());
 
-        ErrorValidacionException ex = assertThrows(ErrorValidacionException.class,
-                () -> authService.solicitarRecuperacionPassword(req));
+        com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordResponse res =
+                authService.solicitarRecuperacionPassword(req);
 
-        assertTrue(ex.getMessage().contains("No fue posible enviar el código de recuperación"));
+        assertNotNull(res);
+        assertNotNull(res.getTotpSecret());
     }
 
     @Test

@@ -1,0 +1,13 @@
+{
+  "name": "gestopago-frontend",
+  "version": "1.0.0",
+  "description": "Frontend Web de la Plataforma de Pagos de Servicios - GestoPago",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["gestopago", "pagos", "frontend"],
+  "author": "",
+  "license": "ISC"
+}
+

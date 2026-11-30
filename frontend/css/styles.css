@@ -1,0 +1,337 @@
+/* ==========================================================================
+   GestoPago - Cyber-Y2K Pastel Aesthetic Design System
+   Moda Y2K Tecnológico | Minimalista, Aesthetic, Colores Pasteles y Animaciones Cute
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@700;800&display=swap');
+
+:root {
+  /* Paleta Pastel Cyber-Y2K */
+  --pastel-lavender: #E0D7FF;
+  --pastel-lilac: #C4B5FD;
+  --pastel-pink: #FBCFE8;
+  --pastel-blush: #FCE7F3;
+  --pastel-mint: #A7F3D0;
+  --pastel-cyan: #BAE6FD;
+  --pastel-butter: #FEF08A;
+  
+  /* Gradientes Cyber Cute */
+  --grad-cyber-pop: linear-gradient(135deg, #818CF8 0%, #C084FC 50%, #F472B6 100%);
+  --grad-cyber-mint: linear-gradient(135deg, #34D399 0%, #6EE7B7 100%);
+  --grad-hologram: linear-gradient(135deg, #E0E7FF 0%, #F5D0FE 50%, #CFFAFE 100%);
+  --grad-soft-glass: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.65) 100%);
+  
+  /* Textos de Alto Contraste */
+  --text-primary: #1E1B4B;    /* Deep Cyber Indigo */
+  --text-secondary: #475569;  /* Muted Slate */
+  --text-muted: #64748B;
+  --text-accent: #7C3AED;
+  
+  /* Superficies de Vidrio & Bordes */
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.65);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-border-color: rgba(196, 181, 253, 0.5);
+  --glass-shadow: 0 12px 36px -8px rgba(139, 92, 246, 0.12), 0 2px 10px rgba(0, 0, 0, 0.02);
+  
+  /* Fuentes */
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+}
+
+/* Base & Background Mesh */
+body {
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  background-color: #FAF8FF;
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(196, 181, 253, 0.35) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(251, 207, 232, 0.35) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(186, 230, 253, 0.25) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(167, 243, 208, 0.25) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, rgba(254, 240, 138, 0.2) 0px, transparent 50%);
+  background-attachment: fixed;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tipografía Helpers */
+.font-syne { font-family: var(--font-display); }
+.font-jakarta { font-family: var(--font-body); }
+.font-mono { font-family: var(--font-mono); }
+
+/* Ambient Cute Floaters (Background Sparkles) */
+.ambient-sparkle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  animation: cuteFloat 6s ease-in-out infinite alternate;
+}
+
+/* Glassmorphism Containers Y2K */
+.y2k-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 24px;
+}
+
+.y2k-glass-subtle {
+  background: var(--glass-bg-subtle);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+}
+
+/* Tarjetas de Producto Cyber-Y2K */
+.y2k-card {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(238, 234, 254, 0.9);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px -6px rgba(167, 139, 250, 0.12);
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.y2k-card:hover {
+  transform: translateY(-5px) scale(1.015);
+  border-color: rgba(196, 181, 253, 0.9);
+  box-shadow: 0 16px 36px -8px rgba(167, 139, 250, 0.24), 0 0 0 1px rgba(196, 181, 253, 0.4);
+}
+
+.y2k-card .logo-box {
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.y2k-card:hover .logo-box {
+  transform: rotate(-3deg) scale(1.08);
+}
+
+/* Botones Cyber Cute con Micro-interacción Bouncy */
+.btn-cyber-cute {
+  background: var(--grad-cyber-pop);
+  color: #FFFFFF;
+  font-family: var(--font-body);
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 14px rgba(192, 132, 252, 0.35);
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-cyber-cute:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 8px 22px rgba(192, 132, 252, 0.45);
+  filter: brightness(1.04);
+}
+
+.btn-cyber-cute:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+
+.btn-cyber-cute:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Botón Secundario Pastel */
+.btn-pastel-subtle {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+  border: 1.5px solid rgba(196, 181, 253, 0.6);
+  border-radius: 14px;
+  font-weight: 600;
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.btn-pastel-subtle:hover {
+  background: #FFFFFF;
+  border-color: #A78BFA;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(167, 139, 250, 0.15);
+}
+
+/* Pills Holográficas y Badges */
+.holo-pill {
+  background: linear-gradient(135deg, rgba(237, 233, 254, 0.85) 0%, rgba(252, 231, 243, 0.85) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.7);
+  color: #6D28D9;
+  letter-spacing: 0.02em;
+}
+
+.badge-exitosa {
+  background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.12);
+}
+
+.badge-rechazada {
+  background: linear-gradient(135deg, #FFF1F2 0%, #FEE2E2 100%);
+  color: #9F1239;
+  border: 1px solid #FECDD3;
+  box-shadow: 0 2px 6px rgba(244, 63, 94, 0.12);
+}
+
+.badge-pendiente {
+  background: linear-gradient(135deg, #FEFCE8 0%, #FEF08A 100%);
+  color: #854D0E;
+  border: 1px solid #FDE047;
+  box-shadow: 0 2px 6px rgba(234, 179, 8, 0.12);
+}
+
+/* Inputs con Enfoque Glow Y2K */
+.input-y2k {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(226, 232, 240, 0.9);
+  border-radius: 14px;
+  font-family: var(--font-body);
+  transition: all 0.2s ease;
+}
+
+.input-y2k:focus {
+  background: #FFFFFF;
+  border-color: #C084FC;
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(192, 132, 252, 0.22);
+}
+
+/* Temporizador Cute Y2K */
+#session-timer-badge {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1.5px solid rgba(245, 158, 11, 0.3);
+  color: #B45309;
+  font-family: var(--font-mono);
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1);
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#session-timer-badge:hover {
+  transform: scale(1.05);
+  background: #FFFBEB;
+  border-color: #F59E0B;
+}
+
+/* Animaciones Cute */
+@keyframes cuteFloat {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+  100% { transform: translateY(0px) rotate(0deg); }
+}
+
+@keyframes cutePop {
+  0% { transform: scale(0.92); opacity: 0; }
+  60% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@keyframes softSparkle {
+  0%, 100% { opacity: 0.3; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15) rotate(15deg); }
+}
+
+@keyframes holoShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animate-cute-float {
+  animation: cuteFloat 4s ease-in-out infinite;
+}
+
+.animate-cute-pop {
+  animation: cutePop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.sparkle-icon {
+  display: inline-block;
+  animation: softSparkle 3s ease-in-out infinite;
+}
+
+/* Receipt Stamped Look */
+.receipt-card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px dashed rgba(196, 181, 253, 0.8);
+  border-radius: 20px;
+  position: relative;
+}
+
+/* Custom Scrollbar Pastel */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(245, 243, 255, 0.5);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(196, 181, 253, 0.7);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.9);
+}
+
+/* ==========================================================================
+   Full Width & Ultra-Wide Responsive Enhancements
+   ========================================================================== */
+#category-pills-container {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+#category-pills-container::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .y2k-glass {
+    border-radius: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .y2k-glass {
+    border-radius: 18px;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #modal-receipt, #modal-receipt * {
+    visibility: visible !important;
+  }
+  #modal-receipt {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: white !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    display: flex !important;
+    justify-content: center !important;
+  }
+  #modal-receipt button {
+    display: none !important;
+  }
+}

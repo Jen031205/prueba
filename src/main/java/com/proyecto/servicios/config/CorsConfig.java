@@ -14,13 +14,17 @@ public class CorsConfig {
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                        .allowedOrigins(
+                        .allowedOriginPatterns(
                                 "https://gestopago-web-o5bq.onrender.com",
-                                "http://localhost:3000",
-                                "http://127.0.0.1:3000")
+                                "https://*.onrender.com",
+                                "http://localhost:*",
+                                "http://127.0.0.1:*",
+                                "*")
                         .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
-                        .allowCredentials(false);
+                        .exposedHeaders("*")
+                        .allowCredentials(false)
+                        .maxAge(3600);
             }
         };
     }

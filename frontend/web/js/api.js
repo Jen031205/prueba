@@ -4,13 +4,29 @@
  */
 
 const ApiConfig = {
-    // URL base configurable (por defecto local o Render)
+    DEFAULT_RENDER_URL: 'https://prueba-d9bn.onrender.com',
+    // URL base configurable (por defecto Render en producción o localhost en desarrollo local)
     getBaseUrl() {
-        return localStorage.getItem('gestopago_api_url') || 'https://prueba-d9bn.onrender.com';
+        const host = (typeof window !== 'undefined' && window.location && window.location.hostname)
+            ? window.location.hostname
+            : '';
+        const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+        const saved = localStorage.getItem('gestopago_api_url');
+
+        // Si estamos en producción (ej. Render HTTPS) y había quedado guardada una URL local en localStorage,
+        // la ignoramos y limpiamos para evitar "Failed to fetch" por Mixed Content / localhost inaccesible.
+        if (!isLocalHost && saved && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)/i.test(saved)) {
+            try { localStorage.removeItem('gestopago_api_url'); } catch (_) {}
+            return this.DEFAULT_RENDER_URL;
+        }
+        if (saved && saved.trim()) {
+            return saved.trim().replace(/\/+$/, '');
+        }
+        return this.DEFAULT_RENDER_URL;
     },
     setBaseUrl(url) {
         if (!url) return;
-        const clean = url.endsWith('/') ? url.slice(0, -1) : url;
+        const clean = url.trim().replace(/\/+$/, '');
         localStorage.setItem('gestopago_api_url', clean);
     }
 };
@@ -59,7 +75,14 @@ const ApiService = {
 
             return data;
         } catch (err) {
-            // Error controlado sin filtrar tokens ni datos sensibles a la consola
+            // Si es un fallo de red / CORS / servidor en arranque (Render cold start), dar un mensaje claro
+            if (err && (err.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed/i.test(err.message || ''))) {
+                const netErr = new Error(
+                    `No se pudo conectar con el servidor (${baseUrl}). Si acabas de abrir la app en Render, espera ~30 segundos a que despierte el backend e intenta de nuevo.`
+                );
+                netErr.cause = err;
+                throw netErr;
+            }
             throw err;
         }
     },

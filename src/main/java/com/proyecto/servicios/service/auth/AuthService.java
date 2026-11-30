@@ -454,13 +454,26 @@ public class AuthService {
             throw new ErrorValidacionException("Alerta: No existe ninguna cuenta registrada con el correo: " + correo);
         }
 
+        // Obtener o derivar clave secreta TOTP para Google Authenticator
         String totpSecret = null;
         if (clienteRepository != null) {
             Cliente cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
-            if (cliente != null && cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank()) {
-                totpSecret = cliente.getTotpSecret().trim();
+            if (cliente != null) {
+                if (cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank()) {
+                    totpSecret = cliente.getTotpSecret().trim();
+                } else {
+                    totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(cliente.getId(), correo);
+                    cliente.setTotpSecret(totpSecret);
+                    clienteRepository.save(cliente);
+                }
             }
         }
+        if (totpSecret == null || totpSecret.isBlank()) {
+            totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(usuario.getId(), correo);
+        }
+
+        String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", usuario.getCorreo(), totpSecret);
+        String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
 
         // Generar código numérico alternativo de 6 dígitos para envío por correo
         int pin = RANDOM_AUTH.nextInt(1000000);
@@ -478,18 +491,16 @@ public class AuthService {
             }
         }
 
-        if (!emailEnviado && totpSecret == null) {
-            cacheRecuperacion.remove(correo);
-            throw new ErrorValidacionException("No fue posible enviar el código de recuperación. Inténtalo más tarde.");
-        }
-
-        log.info("Solicitud 2FA de recuperación iniciada para '{}'. Email OTP enviado={}",
-                correo, emailEnviado);
+        log.info("Solicitud 2FA de recuperación iniciada para '{}'. Clave TOTP generada={}, Email OTP enviado={}",
+                correo, totpSecret, emailEnviado);
 
         return SolicitarRecuperacionPasswordResponse.builder()
                 .correo(usuario.getCorreo())
+                .totpSecret(totpSecret)
+                .totpQrUrl(totpQrUrl)
+                .totpUri(totpUri)
                 .codigoEnviadoCorreo(emailEnviado)
-                .mensaje("Ingresa el código enviado a tu correo o, si ya configuraste Google Authenticator, el código de esa aplicación.")
+                .mensaje("Doble Factor de Autenticación listo. Ingresa el código de 6 dígitos generado en Google Authenticator o enviado a tu correo.")
                 .build();
     }
 
@@ -516,9 +527,11 @@ public class AuthService {
                 totpSecret = cliente.getTotpSecret().trim();
             }
         }
+        if (totpSecret == null || totpSecret.isBlank()) {
+            totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(usuario.getId(), correo);
+        }
 
-        boolean esValidoTotp = totpSecret != null
-                && com.proyecto.servicios.util.TotpUtil.validarCodigo(totpSecret, codigo, 1);
+        boolean esValidoTotp = com.proyecto.servicios.util.TotpUtil.validarCodigo(totpSecret, codigo, 1);
 
         // 2. Validar contra código enviado al correo
         boolean esValidoEmail = false;
