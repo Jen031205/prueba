@@ -17,4 +17,8 @@ public class Solicitar2FAResponse {
     private String mensaje;
     private String correoDestino;
     private Integer expiraEnMinutos;
+    private String codigoDemo;
+    private String totpSecret;
+    private String totpQrUrl;
+    private String totpUri;
 }

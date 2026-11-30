@@ -127,4 +127,68 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensaje").value("Sesión cerrada correctamente"));
     }
+
+    @Test
+    void solicitarRecuperacionPasswordRetornaTotpSecretYQrUrl() throws Exception {
+        com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest req =
+                new com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest("usuario@gmail.com");
+
+        com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordResponse resp =
+                com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordResponse.builder()
+                        .correo("usuario@gmail.com")
+                        .totpSecret("JBSWY3DPEHPK3PXP")
+                        .totpQrUrl("https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=otpauth")
+                        .totpUri("otpauth://totp/BancoIntegrador:usuario@gmail.com?secret=JBSWY3DPEHPK3PXP")
+                        .codigoEnviadoCorreo(true)
+                        .mensaje("Doble Factor de Autenticación listo.")
+                        .build();
+
+        when(authService.solicitarRecuperacionPassword(any())).thenReturn(resp);
+
+        mockMvc.perform(post("/auth/recuperar-password/solicitar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.correo").value("usuario@gmail.com"))
+                .andExpect(jsonPath("$.totpSecret").value("JBSWY3DPEHPK3PXP"))
+                .andExpect(jsonPath("$.codigoEnviadoCorreo").value(true));
+    }
+
+    @Test
+    void verificar2FARecuperacionRetornaToken() throws Exception {
+        com.proyecto.servicios.model.auth.Verificar2FARecuperacionRequest req =
+                new com.proyecto.servicios.model.auth.Verificar2FARecuperacionRequest("usuario@gmail.com", "123456");
+
+        com.proyecto.servicios.model.auth.Verificar2FARecuperacionResponse resp =
+                com.proyecto.servicios.model.auth.Verificar2FARecuperacionResponse.builder()
+                        .valido(true)
+                        .tokenRecuperacion("token-uuid-recuperacion")
+                        .correo("usuario@gmail.com")
+                        .mensaje("Doble factor 2FA verificado exitosamente.")
+                        .build();
+
+        when(authService.verificar2FARecuperacion(any())).thenReturn(resp);
+
+        mockMvc.perform(post("/auth/recuperar-password/verificar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valido").value(true))
+                .andExpect(jsonPath("$.tokenRecuperacion").value("token-uuid-recuperacion"));
+    }
+
+    @Test
+    void cambiarPasswordRecuperacionActualizaContrasena() throws Exception {
+        com.proyecto.servicios.model.auth.CambiarPasswordRecuperacionRequest req =
+                new com.proyecto.servicios.model.auth.CambiarPasswordRecuperacionRequest("usuario@gmail.com", "token-uuid-recuperacion", "NuevaPass123!");
+
+        when(authService.cambiarPasswordRecuperacion(any()))
+                .thenReturn(java.util.Map.of("exito", true, "mensaje", "Tu contraseña ha sido restablecida exitosamente."));
+
+        mockMvc.perform(post("/auth/recuperar-password/cambiar")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exito").value(true));
+    }
 }

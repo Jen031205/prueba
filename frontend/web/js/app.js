@@ -3005,16 +3005,15 @@ const AppUI = {
     },
 
     // ==========================================
-    // RECUPERACIÓN DE CONTRASEÑA CON GOOGLE AUTHENTICATOR (2FA)
+    // RECUPERACIÓN DE CONTRASEÑA CON 2FA
     // ==========================================
     forgotPasswordState: {
         correo: '',
-        totpSecret: '',
         tokenRecuperacion: ''
     },
 
     openForgotPasswordModal() {
-        this.forgotPasswordState = { correo: '', totpSecret: '', tokenRecuperacion: '' };
+        this.forgotPasswordState = { correo: '', tokenRecuperacion: '' };
         const modal = document.getElementById('modal-forgot-password');
         const emailInput = document.getElementById('forgot-email');
         const loginEmail = document.getElementById('login-email');
@@ -3057,69 +3056,26 @@ const AppUI = {
         }
 
         btn.disabled = true;
-        btn.innerHTML = 'Generando 2FA...';
-        if (feedback) feedback.innerHTML = '<span class="text-purple-600">Verificando cuenta y generando clave 2FA...</span>';
+        btn.innerHTML = 'Enviando código...';
+        if (feedback) feedback.innerHTML = '<span class="text-purple-600">Solicitando código de verificación...</span>';
 
         try {
             const res = await ApiService.solicitarRecuperacionPassword(correo);
             this.forgotPasswordState.correo = res.correo || correo;
-            this.forgotPasswordState.totpSecret = res.totpSecret || '';
-
-            // Renderizado de código QR de alta resolución con biblioteca local qrcodejs o fallback
-            const qrContainer = document.getElementById('forgot-qr-container');
-            const qrImg = document.getElementById('forgot-qr-img');
-            const otpUri = res.totpUri || `otpauth://totp/BancoIntegrador:${encodeURIComponent(correo)}?secret=${res.totpSecret}&issuer=BancoIntegrador`;
-
-            if (typeof QRCode !== 'undefined' && qrContainer) {
-                qrContainer.innerHTML = '';
-                // Se genera la matriz QR fuera del DOM y se dibuja manualmente con
-                // tamaño de módulo ENTERO (sin difuminado) y zona blanca de 4 módulos,
-                // requisitos que el escáner de Google Authenticator exige.
-                const tmp = document.createElement('div');
-                const qrGen = new QRCode(tmp, {
-                    text: otpUri,
-                    width: 256,
-                    height: 256,
-                    correctLevel: QRCode.CorrectLevel.L
-                });
-                const model = qrGen._oQRCode;
-                if (model) {
-                    const count = model.getModuleCount();
-                    const quiet = 4;
-                    const scale = Math.max(5, Math.floor(260 / (count + quiet * 2)));
-                    const size = (count + quiet * 2) * scale;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = size;
-                    canvas.height = size;
-                    canvas.style.width = size + 'px';
-                    canvas.style.height = size + 'px';
-                    canvas.style.imageRendering = 'pixelated';
-                    const ctx = canvas.getContext('2d');
-                    ctx.imageSmoothingEnabled = false;
-                    ctx.fillStyle = '#ffffff';
-                    ctx.fillRect(0, 0, size, size);
-                    ctx.fillStyle = '#000000';
-                    for (let r = 0; r < count; r++) {
-                        for (let c = 0; c < count; c++) {
-                            if (model.isDark(r, c)) {
-                                ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
-                            }
-                        }
-                    }
-                    qrContainer.appendChild(canvas);
-                } else {
-                    qrContainer.appendChild(tmp);
-                }
-            } else if (qrImg && res.totpQrUrl) {
-                qrImg.src = res.totpQrUrl;
-            }
 
             const panel2fa = document.getElementById('forgot-2fa-panel');
             if (panel2fa) panel2fa.classList.remove('hidden');
             if (feedback) {
-                feedback.innerHTML = `<span class="text-emerald-600 font-bold">✓ 2FA generado. ${res.codigoEnviadoCorreo ? 'Código enviado también a tu correo.' : 'Listo para escanear en Google Authenticator.'}</span>`;
+                if (res.codigoEnviadoCorreo) {
+                    feedback.innerHTML = '<span class="text-emerald-600 font-bold">✓ Código enviado a tu correo.</span>';
+                } else {
+                    feedback.innerHTML = '<span class="text-amber-600 font-semibold">No se pudo enviar el correo. Usa Google Authenticator si ya lo habías configurado.</span>';
+                }
             }
-            this.showToast('✦ 2FA generado. Abre Google Authenticator o revisa tu correo.', 'success');
+            this.showToast(
+                res.codigoEnviadoCorreo ? 'Código enviado a tu correo.' : 'Usa Google Authenticator previamente configurado.',
+                res.codigoEnviadoCorreo ? 'success' : 'info'
+            );
             const codeInput = document.getElementById('forgot-code-input');
             if (codeInput) {
                 codeInput.value = '';
@@ -3130,21 +3086,7 @@ const AppUI = {
             this.showToast(err.message, 'error');
         } finally {
             btn.disabled = false;
-            btn.innerHTML = 'Reenviar 2FA ✦';
-        }
-    },
-
-    copyForgotSecret() {
-        const secret = this.forgotPasswordState.totpSecret;
-        if (!secret) return;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(secret).then(() => {
-                this.showToast('✦ Clave secreta copiada al portapapeles', 'success');
-            }).catch(() => {
-                this.showToast('Clave: ' + secret, 'info');
-            });
-        } else {
-            this.showToast('Clave: ' + secret, 'info');
+            btn.innerHTML = 'Reenviar código ✦';
         }
     },
 

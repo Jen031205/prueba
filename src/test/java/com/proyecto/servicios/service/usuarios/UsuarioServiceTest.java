@@ -148,6 +148,23 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void actualizarUsuarioConPasswordYActivo() {
+        UsuarioActualizacionRequest request = UsuarioActualizacionRequest.builder()
+                .id(1L)
+                .nombre("Nombre Modificado")
+                .password("NewPass123!")
+                .activo(false)
+                .build();
+
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuarioPrueba));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UsuarioResponse response = usuarioService.actualizar(request);
+        assertNotNull(response);
+        assertFalse(response.isActivo());
+    }
+
+    @Test
     void desactivarUsuarioExitoso() {
         UsuarioDesactivarRequest request = UsuarioDesactivarRequest.builder()
                 .id(1L)

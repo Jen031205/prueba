@@ -423,4 +423,177 @@ class ClienteServiceTest {
         assertNotNull(resp);
         assertEquals("5599887766", resp.getTelefonoMovil());
     }
+
+    @Test
+    void testListarYListarActivos() {
+        Cliente c = new Cliente();
+        c.setId(1L);
+        c.setActivo(true);
+        c.setDomicilio(new Domicilio());
+        when(clienteRepository.findAll()).thenReturn(List.of(c));
+        when(clienteRepository.findByActivoTrue()).thenReturn(List.of(c));
+
+        List<ClienteResponse> todos = clienteService.listar();
+        assertEquals(1, todos.size());
+
+        List<ClienteResponse> activos = clienteService.listarActivos();
+        assertEquals(1, activos.size());
+    }
+
+    @Test
+    void testRegistradosEntre() {
+        LocalDate hoy = LocalDate.now();
+        Cliente c = new Cliente();
+        c.setId(1L);
+        c.setDomicilio(new Domicilio());
+        when(clienteRepository.findByFechaRegistroBetween(any(), any())).thenReturn(List.of(c));
+
+        List<ClienteResponse> res = clienteService.registradosEntre(hoy.minusDays(5), hoy);
+        assertEquals(1, res.size());
+
+        assertThrows(ErrorValidacionException.class, () -> clienteService.registradosEntre(hoy, hoy.minusDays(1)));
+        assertThrows(ErrorValidacionException.class, () -> clienteService.registradosEntre(null, hoy));
+    }
+
+    @Test
+    void testBusquedasPorCamposIndividuales() {
+        Cliente c = new Cliente();
+        c.setId(10L);
+        c.setCurp("GALA900101MDFRNN09");
+        c.setRfc("GALA900101ABC");
+        c.setCorreoElectronico("carlos@test.com");
+        c.setDomicilio(new Domicilio());
+
+        Cuenta cta = new Cuenta();
+        cta.setNumeroCuenta("4100000000000001");
+        cta.setCliente(c);
+
+        when(clienteRepository.findById(10L)).thenReturn(Optional.of(c));
+        when(clienteRepository.findByCurp("GALA900101MDFRNN09")).thenReturn(Optional.of(c));
+        when(clienteRepository.findByRfc("GALA900101ABC")).thenReturn(Optional.of(c));
+        when(clienteRepository.findByCorreoElectronicoIgnoreCase("carlos@test.com")).thenReturn(Optional.of(c));
+        when(cuentaRepository.findByNumeroCuenta("4100000000000001")).thenReturn(Optional.of(cta));
+
+        assertNotNull(clienteService.buscarPorId(10L));
+        assertNotNull(clienteService.buscarPorCurp("GALA900101MDFRNN09"));
+        assertNotNull(clienteService.buscarPorRfc("GALA900101ABC"));
+        assertNotNull(clienteService.buscarPorCorreo("carlos@test.com"));
+        assertNotNull(clienteService.buscarPorCuenta("4100000000000001"));
+
+        when(clienteRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(ClienteNoEncontradoException.class, () -> clienteService.buscarPorId(99L));
+    }
+
+    @Test
+    void testConsultarConVariosIdentificadores() {
+        Cliente c = new Cliente();
+        c.setId(10L);
+        c.setDomicilio(new Domicilio());
+
+        when(clienteRepository.findByCurp("CURP123")).thenReturn(Optional.of(c));
+        when(clienteRepository.findByRfc("RFC123")).thenReturn(Optional.of(c));
+        when(clienteRepository.findByCorreoElectronicoIgnoreCase("test@test.com")).thenReturn(Optional.of(c));
+
+        Cuenta cta = new Cuenta();
+        cta.setCliente(c);
+        when(cuentaRepository.findByNumeroCuenta("1234567890123456")).thenReturn(Optional.of(cta));
+
+        ClienteConsultaRequest reqCurp = new ClienteConsultaRequest();
+        reqCurp.setCurp("CURP123");
+        assertNotNull(clienteService.consultar(reqCurp));
+
+        ClienteConsultaRequest reqRfc = new ClienteConsultaRequest();
+        reqRfc.setRfc("RFC123");
+        assertNotNull(clienteService.consultar(reqRfc));
+
+        ClienteConsultaRequest reqCorreo = new ClienteConsultaRequest();
+        reqCorreo.setCorreoElectronico("test@test.com");
+        assertNotNull(clienteService.consultar(reqCorreo));
+
+        ClienteConsultaRequest reqCuenta = new ClienteConsultaRequest();
+        reqCuenta.setNumeroCuenta("1234567890123456");
+        assertNotNull(clienteService.consultar(reqCuenta));
+
+        assertThrows(ErrorValidacionException.class, () -> clienteService.consultar(new ClienteConsultaRequest()));
+    }
+
+    @Test
+    void testDesactivarClienteYCuentas() {
+        Cliente c = new Cliente();
+        c.setId(10L);
+        c.setActivo(true);
+
+        Cuenta cta = new Cuenta();
+        cta.setEstatus("ACTIVA");
+
+        when(clienteRepository.findById(10L)).thenReturn(Optional.of(c));
+        when(cuentaRepository.findByClienteId(10L)).thenReturn(List.of(cta));
+
+        clienteService.desactivar(10L);
+
+        assertFalse(c.isActivo());
+        assertEquals("INACTIVA", cta.getEstatus());
+        verify(clienteRepository).save(c);
+    }
+
+    @Test
+    void testOperacionesCuentaEnClienteService() {
+        Cuenta cta = new Cuenta();
+        cta.setNumeroCuenta("4100000000000001");
+        cta.setSaldo(new BigDecimal("2000.00"));
+        cta.setEstatus("ACTIVA");
+        cta.setCliente(new Cliente());
+
+        when(cuentaRepository.findByNumeroCuenta("4100000000000001")).thenReturn(Optional.of(cta));
+        when(cuentaRepository.findByEstatus("ACTIVA")).thenReturn(List.of(cta));
+
+        assertNotNull(clienteService.buscarCuenta("4100000000000001"));
+        assertNotNull(clienteService.consultarSaldo("4100000000000001"));
+        assertEquals(1, clienteService.listarCuentasActivas().size());
+    }
+
+    @Test
+    void testPatchConIdYValidaciones() {
+        Cliente c = new Cliente();
+        c.setId(5L);
+        c.setNombre("Original");
+        c.setDomicilio(new Domicilio());
+
+        when(clienteRepository.findById(5L)).thenReturn(Optional.of(c));
+        when(clienteRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        ClientePatchRequest patch = new ClientePatchRequest();
+        patch.setSegundoNombre("Alberto");
+        patch.setApellidoPaterno("Perez");
+        patch.setApellidoMaterno("Lopez");
+        patch.setSexo("Masculino");
+        patch.setNacionalidad("Mexicana");
+        patch.setEstadoCivil("Casado");
+        patch.setOcupacion("Doctor");
+        patch.setEmpresa("Clinica");
+        patch.setIngresoMensual(new BigDecimal("45000.00"));
+        patch.setActivo(false);
+
+        var domPatch = new com.proyecto.servicios.model.clientes.DomicilioPatchRequest();
+        domPatch.setCalle("Calle Nueva");
+        domPatch.setNumeroExterior("12");
+        domPatch.setNumeroInterior("3");
+        domPatch.setColonia("Nva Colonia");
+        domPatch.setMunicipio("Toluca");
+        domPatch.setEstado("MEX");
+        domPatch.setCodigoPostal("50000");
+        domPatch.setPais("Mexico");
+        patch.setDomicilio(domPatch);
+
+        ClienteResponse resp = clienteService.patch(5L, patch);
+        assertNotNull(resp);
+        assertEquals("Alberto", resp.getSegundoNombre());
+        assertEquals("Perez", resp.getApellidoPaterno());
+        assertEquals("Calle Nueva", resp.getDomicilio().getCalle());
+
+        // Error menor de edad
+        ClientePatchRequest patchMenor = new ClientePatchRequest();
+        patchMenor.setFechaNacimiento(LocalDate.now().minusYears(15));
+        assertThrows(ErrorValidacionException.class, () -> clienteService.patch(5L, patchMenor));
+    }
 }

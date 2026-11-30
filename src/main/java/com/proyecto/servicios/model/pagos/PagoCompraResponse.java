@@ -18,7 +18,10 @@ public class PagoCompraResponse {
     private Boolean estado;
     private String codigo;
     private String mensaje;
+    private String motivoRechazo;
     private String folioTransaccion;
+    private String numeroAutorizacion;
+    private String numeroVerificacion;
     private String fechaHora;
 
     // Seguridad: Se excluye de la serialización JSON HTTP para proteger credenciales
@@ -29,4 +32,10 @@ public class PagoCompraResponse {
     private String numeroCuenta;
     private BigDecimal saldoAnterior;
     private BigDecimal nuevoSaldo;
+
+    // Datos del comprobante requeridos para impresión / ticket
+    private String upc;
+    private String producto;
+    private String servicio;
+    private String leyenda;
 }

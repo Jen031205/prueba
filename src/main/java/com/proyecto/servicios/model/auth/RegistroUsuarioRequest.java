@@ -1,11 +1,15 @@
 package com.proyecto.servicios.model.auth;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -22,9 +26,76 @@ public class RegistroUsuarioRequest {
     private String password;
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 50, message = "El nombre no puede exceder 50 caracteres")
     @Pattern(regexp = "^[\\p{L}]+(?: [\\p{L}]+)*$", message = "El nombre solo debe contener texto (sin números ni caracteres especiales)")
     @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
     private String nombre;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String segundoNombre;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String apellidoPaterno;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String apellidoMaterno;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String curp;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String rfc;
+
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "uuuu-MM-dd")
+    private LocalDate fechaNacimiento;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String sexo;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String nacionalidad;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String estadoCivil;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String telefonoMovil;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String telefonoAlternativo;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String ocupacion;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String empresa;
+
+    private BigDecimal ingresoMensual;
+
+    // Domicilio
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String calle;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String numeroExterior;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String numeroInterior;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String colonia;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String municipio;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String estado;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String codigoPostal;
+
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.proyecto.servicios.config.StrictStringDeserializer.class)
+    private String pais;
 
     public RegistroUsuarioRequest() {
     }
@@ -35,27 +106,11 @@ public class RegistroUsuarioRequest {
         this.nombre = nombre;
     }
 
-    public String getCorreo() {
-        return correo;
-    }
-
-    public void setCorreo(String correo) {
-        this.correo = correo;
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
-
-    public String getNombre() {
-        return nombre;
-    }
-
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
+    @jakarta.validation.constraints.AssertTrue(message = "El dominio del correo electrónico no es válido. No se permiten números ni letras al azar después del @. Utilice un dominio válido (ej. @gmail.com, @outlook.com, @hotmail.com)")
+    public boolean isDominioCorreoValido() {
+        if (correo == null || correo.isBlank()) {
+            return true; // Delegar nulo a @NotBlank
+        }
+        return com.proyecto.servicios.util.EmailValidator.esDominioValido(correo);
     }
 }

@@ -29,6 +29,9 @@ public class PagoCompraRequest {
     @JsonAlias({"clienteId", "id_cliente", "cliente_id"})
     private Long idCliente;
 
+    @JsonAlias({"correo", "correo_electronico", "correoElectronico", "email"})
+    private String correo;
+
     @NotNull(message = "El id del producto es obligatorio")
     @JsonAlias({"productoId", "idDelProducto", "id_producto", "producto_id"})
     private Integer idProducto;
@@ -44,7 +47,7 @@ public class PagoCompraRequest {
     private BigDecimal monto;
 
     @NotBlank(message = "El teléfono es obligatorio")
-    @Pattern(regexp = "^\\d{10}$", message = "El teléfono debe contener exactamente 10 dígitos numéricos")
+    @Pattern(regexp = "^(1|\\d{10})$", message = "El teléfono no es válido según la documentación de GestoPago. Debe ser '1' (para pago de servicios generales) o un número celular autorizado de 10 dígitos.")
     private String telefono;
 
     @NotBlank(message = "La referencia del comprobante de pago es obligatoria")

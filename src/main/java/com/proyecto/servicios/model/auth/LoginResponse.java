@@ -3,6 +3,7 @@ package com.proyecto.servicios.model.auth;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -11,6 +12,9 @@ public class LoginResponse {
     private String token;
     private String correo;
     private String nombre;
+    private Long clienteId;
+    private String numeroCuenta;
+    private BigDecimal saldo;
     private LocalDateTime fechaInicio;
     private LocalDateTime fechaExpiracion;
     private int tiempoInactividadMinutos;
@@ -30,6 +34,21 @@ public class LoginResponse {
         this.mensaje = mensaje;
     }
 
+    public LoginResponse(String token, String correo, String nombre, Long clienteId,
+                         String numeroCuenta, BigDecimal saldo, LocalDateTime fechaInicio,
+                         LocalDateTime fechaExpiracion, int tiempoInactividadMinutos, String mensaje) {
+        this.token = token;
+        this.correo = correo;
+        this.nombre = nombre;
+        this.clienteId = clienteId;
+        this.numeroCuenta = numeroCuenta;
+        this.saldo = saldo;
+        this.fechaInicio = fechaInicio;
+        this.fechaExpiracion = fechaExpiracion;
+        this.tiempoInactividadMinutos = tiempoInactividadMinutos;
+        this.mensaje = mensaje;
+    }
+
     public static LoginResponseBuilder builder() {
         return new LoginResponseBuilder();
     }
@@ -38,6 +57,9 @@ public class LoginResponse {
         private String token;
         private String correo;
         private String nombre;
+        private Long clienteId;
+        private String numeroCuenta;
+        private BigDecimal saldo;
         private LocalDateTime fechaInicio;
         private LocalDateTime fechaExpiracion;
         private int tiempoInactividadMinutos;
@@ -55,6 +77,21 @@ public class LoginResponse {
 
         public LoginResponseBuilder nombre(String nombre) {
             this.nombre = nombre;
+            return this;
+        }
+
+        public LoginResponseBuilder clienteId(Long clienteId) {
+            this.clienteId = clienteId;
+            return this;
+        }
+
+        public LoginResponseBuilder numeroCuenta(String numeroCuenta) {
+            this.numeroCuenta = numeroCuenta;
+            return this;
+        }
+
+        public LoginResponseBuilder saldo(BigDecimal saldo) {
+            this.saldo = saldo;
             return this;
         }
 
@@ -79,7 +116,7 @@ public class LoginResponse {
         }
 
         public LoginResponse build() {
-            return new LoginResponse(token, correo, nombre, fechaInicio, fechaExpiracion, tiempoInactividadMinutos, mensaje);
+            return new LoginResponse(token, correo, nombre, clienteId, numeroCuenta, saldo, fechaInicio, fechaExpiracion, tiempoInactividadMinutos, mensaje);
         }
     }
 
@@ -137,5 +174,29 @@ public class LoginResponse {
 
     public void setMensaje(String mensaje) {
         this.mensaje = mensaje;
+    }
+
+    public Long getClienteId() {
+        return clienteId;
+    }
+
+    public void setClienteId(Long clienteId) {
+        this.clienteId = clienteId;
+    }
+
+    public String getNumeroCuenta() {
+        return numeroCuenta;
+    }
+
+    public void setNumeroCuenta(String numeroCuenta) {
+        this.numeroCuenta = numeroCuenta;
+    }
+
+    public BigDecimal getSaldo() {
+        return saldo;
+    }
+
+    public void setSaldo(BigDecimal saldo) {
+        this.saldo = saldo;
     }
 }

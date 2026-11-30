@@ -82,6 +82,9 @@ public class Cliente {
     @Column(name = "activo", nullable = false)
     private boolean activo = true;
 
+    @Column(name = "totp_secret", length = 64)
+    private String totpSecret;
+
     @Column(name = "fecha_registro", nullable = false, updatable = false)
     private LocalDateTime fechaRegistro;
 

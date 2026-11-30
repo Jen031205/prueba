@@ -11,6 +11,27 @@ public interface DobleAutenticacionService {
 
     boolean validarCodigo(Long clienteId, String codigo);
 
+    java.util.Map<String, String> obtenerConfiguracionGoogleAuth(Cliente cliente);
+
     void enviarComprobantePago(Cliente cliente, String folioTransaccion, BigDecimal monto,
                                String referencia, String numeroCuenta, BigDecimal nuevoSaldo);
+
+    void enviarComprobantePago(Cliente cliente, String correoAlternativo, String folioTransaccion,
+                               String numeroAutorizacion, String numeroVerificacion,
+                               String servicio, String producto,
+                               BigDecimal monto, String referencia, String numeroCuenta, BigDecimal nuevoSaldo);
+
+    void enviarNotificacionRechazoPago(Cliente cliente, String correoAlternativo, String folioTransaccion,
+                                       String motivoRechazo, String codigoError,
+                                       String servicio, String producto,
+                                       BigDecimal monto, String referencia, String numeroCuenta);
+
+    void enviarNotificacionRechazoPago(Cliente cliente, String correoAlternativo, String folioTransaccion,
+                                       String numeroAutorizacion, String numeroVerificacion,
+                                       String motivoRechazo, String codigoError,
+                                       String servicio, String producto,
+                                       BigDecimal monto, String referencia, String numeroCuenta,
+                                       String upc, String leyenda);
+
+    boolean enviarCodigoRecuperacionPassword(String correo, String nombre, String codigo);
 }

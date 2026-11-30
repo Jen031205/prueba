@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Slf4j
@@ -52,12 +53,23 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
         try {
             ProductListResponse cachedResponse = readFromRedis();
             if (cachedResponse != null) {
-                log.info("Catalogo de productos obtenido desde Redis");
-                return cachedResponse;
+                log.info("Catalogo de productos obtenido desde Redis (sanitizado)");
+                return sanitizarProductListResponse(cachedResponse);
             }
 
             List<Producto> storedProducts = productoRepository.findAll();
             if (!storedProducts.isEmpty()) {
+                boolean huboCambios = false;
+                for (Producto p : storedProducts) {
+                    if (p.getLeyenda() == null || p.getLeyenda().isBlank() || p.getLeyenda().equalsIgnoreCase("null")) {
+                        p.setLeyenda(resolverLeyenda(null, p.getServicio(), p.getProducto()));
+                        huboCambios = true;
+                    }
+                }
+                if (huboCambios) {
+                    productoRepository.saveAll(storedProducts);
+                    log.info("Leyendas enriquecidas y actualizadas en PostgreSQL para {} productos", storedProducts.size());
+                }
                 ProductListResponse databaseResponse = responseFromProducts(storedProducts);
                 writeToRedis(databaseResponse);
                 log.info("Catalogo de productos obtenido desde PostgreSQL");
@@ -65,6 +77,7 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
             }
 
             ProductListResponse externalResponse = fetchFromPuntoRed();
+            externalResponse = sanitizarProductListResponse(externalResponse);
             saveCatalog(externalResponse);
             writeToRedis(externalResponse);
             return externalResponse;
@@ -171,7 +184,7 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
         product.setShowAyuda(booleanValue(node, "showAyuda"));
         product.setTipoReferencia(text(node, "tipoReferencia"));
         product.setHasDigitoVerificador(booleanValue(node, "hasDigitoVerificador"));
-        product.setLeyenda(text(node, "leyenda"));
+        product.setLeyenda(resolverLeyenda(text(node, "leyenda"), product.getServicio(), product.getProducto()));
         return product;
     }
 
@@ -191,9 +204,86 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
             node.put("showAyuda", product.getShowAyuda());
             node.put("tipoReferencia", product.getTipoReferencia());
             node.put("hasDigitoVerificador", product.getHasDigitoVerificador());
-            node.put("leyenda", product.getLeyenda());
+            String leyenda = resolverLeyenda(product.getLeyenda(), product.getServicio(), product.getProducto());
+            node.put("leyenda", leyenda);
         });
         return new ProductListResponse(responseNode, "application/json");
+    }
+
+    public static String resolverLeyenda(String leyendaActual, String servicio, String producto) {
+        if (leyendaActual != null && !leyendaActual.isBlank() && !leyendaActual.equalsIgnoreCase("null")) {
+            if (!leyendaActual.toLowerCase(Locale.ROOT).contains("aclaraci") && !leyendaActual.toLowerCase(Locale.ROOT).contains("reclamo")) {
+                return leyendaActual + ". Para aclaraciones o reclamos comuníquese al centro de atención a clientes del proveedor o al soporte oficial de GestoPago (800-GESTOPAGO).";
+            }
+            return leyendaActual;
+        }
+
+        String srv = (servicio != null) ? servicio.trim() : "";
+        String srvUpper = srv.toUpperCase(Locale.ROOT);
+        String prod = (producto != null) ? producto.trim() : "";
+        String prodUpper = prod.toUpperCase(Locale.ROOT);
+
+        if (srvUpper.contains("CFE") || prodUpper.contains("CFE") || prodUpper.contains("LUZ")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su servicio de energía eléctrica comuníquese directamente a CFE al 071 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("TELCEL") || prodUpper.contains("TELCEL") || prodUpper.contains("AMIGO")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su recarga o paquete Telcel comuníquese al *264 desde su línea, al 800-022-8352 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("TELMEX") || prodUpper.contains("TELMEX") || prodUpper.contains("INFINITUM")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su servicio Infinitum/Telmex comuníquese al 800-123-2222 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("MOVISTAR") || prodUpper.contains("MOVISTAR")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su línea Movistar comuníquese al *611 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("AT&T") || srvUpper.contains("ATT") || srvUpper.contains("UNEFON") || prodUpper.contains("AT&T") || prodUpper.contains("UNEFON")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su servicio AT&T/Unefon comuníquese al *611, al 800-1010-288 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("SKY") || srvUpper.contains("VETV") || prodUpper.contains("SKY") || prodUpper.contains("VETV")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su suscripción de televisión comuníquese al 55-5169-0000 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("AGUA") || srvUpper.contains("SIAPA") || srvUpper.contains("SACMEX") || prodUpper.contains("AGUA")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su pago de agua potable comuníquese al centro de atención a usuarios del organismo operador o al soporte de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("GAS") || prodUpper.contains("GAS") || srvUpper.contains("NATURGY")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su suministro o pago de gas comuníquese al centro de atención a clientes del proveedor o al soporte de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("TAG") || srvUpper.contains("PASE") || srvUpper.contains("IAVE") || srvUpper.contains("TELEVIA") || prodUpper.contains("TAG")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su recarga de telepeaje comuníquese al centro de atención de autopistas o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+        if (srvUpper.contains("INBURSA") || prodUpper.contains("INBURSA")) {
+            return "Para cualquier duda, aclaración o reclamo sobre su crédito o póliza comuníquese al 800-909-0000 o al soporte oficial de GestoPago (800-GESTOPAGO).";
+        }
+
+        String nombreVisible = !srv.isEmpty() ? srv : (!prod.isEmpty() ? prod : "de catálogo");
+        String detalleProd = (!prod.isEmpty() && !prod.equalsIgnoreCase(srv)) ? " (" + prod + ")" : "";
+        return "Para cualquier duda, aclaración o reclamo sobre su servicio " + nombreVisible + detalleProd + ", comuníquese directamente al centro de atención a clientes del proveedor o al soporte oficial de GestoPago al 800-GESTOPAGO.";
+    }
+
+    private ProductListResponse sanitizarProductListResponse(ProductListResponse response) {
+        if (response == null || response.getContent() == null) return response;
+        try {
+            JsonNode root = response.getContent();
+            JsonNode prodNode = root.path("RESPONSE").path("PRODUCTOS").path("producto");
+            if (prodNode.isArray()) {
+                for (JsonNode item : prodNode) {
+                    if (item instanceof ObjectNode obj) {
+                        String ley = text(obj, "leyenda");
+                        String srv = text(obj, "servicio");
+                        String prd = text(obj, "producto");
+                        obj.put("leyenda", resolverLeyenda(ley, srv, prd));
+                    }
+                }
+            } else if (prodNode instanceof ObjectNode obj) {
+                String ley = text(obj, "leyenda");
+                String srv = text(obj, "servicio");
+                String prd = text(obj, "producto");
+                obj.put("leyenda", resolverLeyenda(ley, srv, prd));
+            }
+            return new ProductListResponse(root, response.getContentType());
+        } catch (Exception ex) {
+            log.warn("No fue posible sanitizar leyendas en ProductListResponse: {}", ex.getMessage());
+            return response;
+        }
     }
 
     private String text(JsonNode node, String field) {
