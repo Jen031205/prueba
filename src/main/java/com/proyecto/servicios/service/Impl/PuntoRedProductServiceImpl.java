@@ -52,9 +52,12 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
 
         try {
             ProductListResponse cachedResponse = readFromRedis();
-            if (cachedResponse != null) {
+            if (cachedResponse != null && hasProducts(cachedResponse)) {
                 log.info("Catalogo de productos obtenido desde Redis (sanitizado)");
                 return sanitizarProductListResponse(cachedResponse);
+            }
+            if (cachedResponse != null) {
+                log.warn("La respuesta almacenada en Redis no contiene productos; se consultara el catalogo vigente");
             }
 
             List<Producto> storedProducts = productoRepository.findAll();
@@ -168,8 +171,18 @@ public class PuntoRedProductServiceImpl implements PuntoRedProductService {
         } else if (!productsNode.isMissingNode() && !productsNode.isNull()) {
             products.add(toEntity(productsNode));
         }
+        if (products.isEmpty()) {
+            throw new PuntoRedIntegrationException(
+                    "PuntoRed devolvio una respuesta sin productos. Se conserva el catalogo existente; verifica la autorizacion del proveedor.");
+        }
         productoRepository.deleteAllInBatch();
         productoRepository.saveAll(products);
+    }
+
+    private boolean hasProducts(ProductListResponse response) {
+        JsonNode productsNode = response.getContent().path("RESPONSE").path("PRODUCTOS").path("producto");
+        return productsNode.isArray() ? !productsNode.isEmpty()
+                : !productsNode.isMissingNode() && !productsNode.isNull();
     }
 
     private Producto toEntity(JsonNode node) {

@@ -57,11 +57,14 @@ class PuntoRedProductServiceImplTest {
     @Test
     void debeRetornarLaRespuestaCuandoLaInvocacionEsExitosa() {
         when(puntoRedClient.getProductList())
-                .thenReturn(ResponseEntity.ok("<RESPONSE><PRODUCTS/></RESPONSE>"));
+                .thenReturn(ResponseEntity.ok("<RESPONSE><PRODUCTOS><producto>"
+                    + "<servicio>ABIB</servicio><producto>ABIB 130</producto>"
+                    + "<idServicio>1</idServicio><idProducto>2</idProducto>"
+                    + "</producto></PRODUCTOS></RESPONSE>"));
 
         String content = service.getProductList().getContent().toString();
         assertTrue(content.contains("RESPONSE"));
-        assertTrue(content.contains("PRODUCTS"));
+        assertTrue(content.contains("PRODUCTOS"));
     }
 
     @Test
@@ -89,9 +92,22 @@ class PuntoRedProductServiceImplTest {
     }
 
     @Test
+    void debeConservarCatalogoCuandoProveedorDevuelveRespuestaSinProductos() {
+        when(puntoRedClient.getProductList())
+                .thenReturn(ResponseEntity.ok(
+                    "<RESPONSE><NUM_AUTORIZACION>-1</NUM_AUTORIZACION><CODIGO>05</CODIGO></RESPONSE>"));
+
+        assertThrows(PuntoRedIntegrationException.class, () -> service.getProductList());
+        verify(productoRepository, never()).deleteAllInBatch();
+        verify(productoRepository, never()).saveAll(org.mockito.ArgumentMatchers.anyList());
+    }
+
+    @Test
     void debeRetornarElCatalogoDesdeRedis() throws Exception {
         String cachedResponse = new ObjectMapper().writeValueAsString(
-                new ProductListResponse(new ObjectMapper().readTree("{\"RESPONSE\":{\"PRODUCTOS\":{\"producto\":[]}}}"), "application/json"));
+                new ProductListResponse(new ObjectMapper().readTree(
+                    "{\"RESPONSE\":{\"PRODUCTOS\":{\"producto\":{\"servicio\":\"ABIB\",\"producto\":\"ABIB 130\"}}}}"),
+                    "application/json"));
         when(valueOperations.get("puntored:catalogo:productos")).thenReturn(cachedResponse);
 
         assertTrue(service.getProductList().getContent().has("RESPONSE"));
