@@ -169,6 +169,7 @@ public class ClienteExceptionHandler {
         if (alerta != null) {
             body.put("alerta", alerta);
         }
+        body.put("mensaje", mensaje);
         body.put("message", mensaje);
         return ResponseEntity.status(status).body(body);
     }

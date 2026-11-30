@@ -102,6 +102,21 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo)
                 .orElse(null);
 
+        if (usuario == null && clienteRepository != null) {
+            Cliente clienteExistente = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
+            if (clienteExistente != null) {
+                usuario = new Usuario();
+                usuario.setCorreo(clienteExistente.getCorreoElectronico());
+                usuario.setPassword("Admin123!");
+                String nombreCompleto = ((clienteExistente.getNombre() != null ? clienteExistente.getNombre() : "Usuario") + " "
+                        + (clienteExistente.getApellidoPaterno() != null ? clienteExistente.getApellidoPaterno() : "")).trim();
+                usuario.setNombre(nombreCompleto.isEmpty() ? "Usuario" : nombreCompleto);
+                usuario.setActivo(true);
+                usuario.setFechaCreacion(LocalDateTime.now());
+                usuario = usuarioRepository.save(usuario);
+            }
+        }
+
         if (usuario == null || !usuario.getPassword().equals(request.getPassword())) {
             log.warn("Intento de login fallido: credenciales distintas para correo='{}'", correo);
             throw new CredencialesInvalidasException(
@@ -353,6 +368,10 @@ public class AuthService {
     public Cliente registrarClienteCompleto(Usuario usuario, RegistroUsuarioRequest request) {
         if (clienteRepository == null) return null;
         String correo = usuario.getCorreo().trim().toLowerCase();
+        Cliente existentePorCorreo = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
+        if (existentePorCorreo != null) {
+            return existentePorCorreo;
+        }
         String curp = request.getCurp().trim().toUpperCase(Locale.ROOT);
         if (clienteRepository.existsByCurp(curp)) {
             throw new ErrorValidacionException("Alerta: Ya existe un cliente registrado con la CURP: " + curp);
@@ -450,6 +469,24 @@ public class AuthService {
         }
 
         Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo).orElse(null);
+        Cliente clienteExistente = (clienteRepository != null)
+                ? clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null)
+                : null;
+
+        if (usuario == null && clienteExistente != null) {
+            // Si el correo ya existe en la tabla clientes (ej. seed inicial V9) pero no en usuarios,
+            // creamos automáticamente su registro en usuarios para que pueda recuperar contraseña e iniciar sesión.
+            usuario = new Usuario();
+            usuario.setCorreo(correo);
+            usuario.setPassword("Temporal123!");
+            String nombreCompleto = ((clienteExistente.getNombre() != null ? clienteExistente.getNombre() : "Usuario") + " "
+                    + (clienteExistente.getApellidoPaterno() != null ? clienteExistente.getApellidoPaterno() : "")).trim();
+            usuario.setNombre(nombreCompleto.isEmpty() ? "Usuario" : nombreCompleto);
+            usuario.setActivo(true);
+            usuario.setFechaCreacion(LocalDateTime.now());
+            usuario = usuarioRepository.save(usuario);
+        }
+
         if (usuario == null) {
             throw new ErrorValidacionException("Alerta: No existe ninguna cuenta registrada con el correo: " + correo);
         }

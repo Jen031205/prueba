@@ -62,9 +62,9 @@ const ApiService = {
             }
 
             if (!response.ok) {
-                // Manejar respuesta de error estructurada
-                const errorMessage = (typeof data === 'object' && (data.mensaje || data.error || data.message))
-                    ? (data.mensaje || data.error || data.message)
+                // Manejar respuesta de error estructurada (priorizando message / alerta / mensaje antes del reasonPhrase "Bad Request")
+                const errorMessage = (typeof data === 'object' && (data.mensaje || data.alerta || data.message || data.error))
+                    ? (data.mensaje || data.alerta || data.message || data.error)
                     : `Error HTTP ${response.status}: ${response.statusText}`;
 
                 const error = new Error(errorMessage);
