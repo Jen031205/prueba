@@ -212,25 +212,27 @@ public class AuthService {
                     .challengeToken(nextToken)
                     .correoDestino(enmascararCorreo(usuario.getCorreo()));
 
-            // Si es una cuenta antigua que aún no había vinculado Google Authenticator,
-            // tras haber verificado su correo se muestra el QR una sola vez para vincularlo.
-            if (!yaVinculado && challenge.totpSecret() != null) {
+            // Tras verificar contraseña + correo en el Paso 1, enviamos los datos TOTP
+            // para primera vinculación o re-vinculación bajo demanda en el Paso 2.
+            if (challenge.totpSecret() != null) {
                 String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", usuario.getCorreo(), challenge.totpSecret());
                 String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
                 builder.totpSecret(challenge.totpSecret())
                         .totpUri(totpUri)
-                        .totpQrUrl(totpQrUrl)
-                        .mensaje("Paso 2 de 2: Correo verificado. Escanea el código QR en Google Authenticator e ingresa el token de 6 dígitos (este QR solo se muestra una vez).");
+                        .totpQrUrl(totpQrUrl);
+            }
+            if (!yaVinculado && challenge.totpSecret() != null) {
+                builder.mensaje("Paso 2 de 2: Correo verificado. Escanea el código QR en Google Authenticator e ingresa el token de 6 dígitos.");
             } else {
                 builder.mensaje("Paso 2 de 2: Correo verificado. Ingresa el token dinámico de 6 dígitos de tu app Google Authenticator.");
             }
             return builder.build();
         }
 
-        // PASO 2: Validar token dinámico de Google Authenticator (TOTP)
+        // PASO 2: Validar token dinámico de Google Authenticator (TOTP, tolerancia +-60s)
         boolean codigoTotpValido = challenge.totpSecret() != null
                 && codigo != null
-                && com.proyecto.servicios.util.TotpUtil.validarCodigo(challenge.totpSecret(), codigo.trim(), 1);
+                && com.proyecto.servicios.util.TotpUtil.validarCodigo(challenge.totpSecret(), codigo.trim(), 2);
         if (!codigoTotpValido) {
             int intentos = challenge.intentos() + 1;
             if (intentos >= MAX_INTENTOS_CODIGO) {

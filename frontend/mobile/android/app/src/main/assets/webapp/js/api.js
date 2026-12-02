@@ -31,7 +31,7 @@ const ApiConfig = {
             return this.DEFAULT_WEB_LOCAL_URL;
         }
         if (isFileProtocol) {
-            return this.DEFAULT_ANDROID_LOCAL_URL;
+            return this.DEFAULT_RENDER_URL;
         }
         return this.DEFAULT_RENDER_URL;
     },

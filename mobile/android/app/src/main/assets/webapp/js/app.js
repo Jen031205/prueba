@@ -564,6 +564,8 @@ const AppUI = {
             ? 'Abre tu app Google Authenticator e ingresa el código dinámico de 6 dígitos de tu cuenta BancoIntegrador.'
             : `Se envió una notificación con tu código de 6 dígitos a ${correoDestino || 'tu correo registrado'}.`);
         const totpInfo = opts.totpInfo || null;
+        const mostrarTotpInicial = !!opts.mostrarTotpInicial;
+        const errorMensaje = opts.errorMensaje || '';
 
         return new Promise(resolve => {
             const overlay = document.createElement('div');
@@ -585,12 +587,18 @@ const AppUI = {
                             <span class="auth-v-badge px-3 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold font-jakarta"></span>
                             <span class="text-[11px] font-mono text-purple-500 font-bold">2FA Activo</span>
                         </div>
+                        <div class="auth-v-error hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 font-jakarta"></div>
                         <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 text-xs text-slate-700 font-jakarta leading-relaxed">
                             <p class="auth-v-msg"></p>
                         </div>
+                        <div class="auth-v-relink-wrap hidden text-center">
+                            <button type="button" class="auth-v-relink-btn text-[11px] font-bold text-violet-700 hover:text-violet-900 underline font-jakarta cursor-pointer">
+                                ¿No coincide tu código? Re-vincular Google Authenticator
+                            </button>
+                        </div>
                         <div class="auth-v-totp-box hidden p-3.5 rounded-2xl bg-violet-50/70 border border-violet-200/80 space-y-2.5 text-center">
                             <p class="text-[11px] text-violet-900 font-jakarta leading-snug">
-                                <strong>Primera vinculación:</strong> escanea este QR en <strong>Google Authenticator</strong>. Solo se mostrará esta única vez.
+                                Escanea este QR o copia la clave en <strong>Google Authenticator</strong> para vincular tu cuenta en este servidor:
                             </p>
                             <div class="auth-v-qr flex justify-center py-1"></div>
                             <div class="bg-white/80 border border-purple-100 rounded-xl p-2 space-y-1">
@@ -621,12 +629,33 @@ const AppUI = {
             overlay.querySelector('.auth-v-label').textContent = labelInput;
             overlay.querySelector('.auth-v-submit').textContent = textoBoton;
 
+            if (errorMensaje) {
+                const errBox = overlay.querySelector('.auth-v-error');
+                errBox.textContent = '⚠️ ' + errorMensaje;
+                errBox.classList.remove('hidden');
+            }
+
             if (totpInfo && (totpInfo.totpSecret || totpInfo.totpUri)) {
                 const totpBox = overlay.querySelector('.auth-v-totp-box');
-                totpBox.classList.remove('hidden');
-                overlay.querySelector('.auth-v-secret').textContent = totpInfo.totpSecret || '';
-                const otpUri = totpInfo.totpUri || `otpauth://totp/BancoIntegrador:${encodeURIComponent(totpInfo.correo || '')}?secret=${totpInfo.totpSecret}&issuer=BancoIntegrador`;
-                this._renderQrEnContenedor(overlay.querySelector('.auth-v-qr'), otpUri, totpInfo.totpQrUrl);
+                const relinkWrap = overlay.querySelector('.auth-v-relink-wrap');
+                const relinkBtn = overlay.querySelector('.auth-v-relink-btn');
+                let qrRendered = false;
+                const mostrarQr = () => {
+                    totpBox.classList.remove('hidden');
+                    if (relinkWrap) relinkWrap.classList.add('hidden');
+                    if (!qrRendered) {
+                        qrRendered = true;
+                        overlay.querySelector('.auth-v-secret').textContent = totpInfo.totpSecret || '';
+                        const otpUri = totpInfo.totpUri || `otpauth://totp/BancoIntegrador:${encodeURIComponent(totpInfo.correo || '')}?secret=${totpInfo.totpSecret}&issuer=BancoIntegrador`;
+                        this._renderQrEnContenedor(overlay.querySelector('.auth-v-qr'), otpUri, totpInfo.totpQrUrl);
+                    }
+                };
+                if (mostrarTotpInicial) {
+                    mostrarQr();
+                } else if (relinkWrap && relinkBtn) {
+                    relinkWrap.classList.remove('hidden');
+                    relinkBtn.addEventListener('click', mostrarQr);
+                }
                 overlay.querySelector('.auth-v-copy')?.addEventListener('click', () => {
                     if (totpInfo.totpSecret && navigator.clipboard && navigator.clipboard.writeText) {
                         navigator.clipboard.writeText(totpInfo.totpSecret).then(() => {
@@ -815,6 +844,7 @@ const AppUI = {
             btn.innerHTML = 'Iniciando...';
             try {
                 let res = await ApiService.login(email, pass);
+                let ultimoErrorPaso = '';
                 while (res.requiere2FA) {
                     const esPasoGoogle = res.paso2FA === 'GOOGLE_AUTH';
                     const totpInfo = esPasoGoogle && (res.totpSecret || res.totpUri)
@@ -825,6 +855,7 @@ const AppUI = {
                             totpQrUrl: res.totpQrUrl
                         }
                         : null;
+                    const esPrimeraVinculacion = esPasoGoogle && /escanea el código qr/i.test(res.mensaje || '');
                     const codigo = await this.solicitarCodigoVerificacion(
                         res.correoDestino,
                         esPasoGoogle ? 'Google Authenticator' : 'Verifica tu Correo',
@@ -836,7 +867,9 @@ const AppUI = {
                                 ? 'Correo verificado. Ahora ingresa el token dinámico de 6 dígitos de tu app Google Authenticator.'
                                 : `Se envió una notificación con tu código de 6 dígitos a ${res.correoDestino || 'tu correo registrado'}.`),
                             textoBoton: esPasoGoogle ? 'Confirmar Acceso ✦' : 'Continuar al Paso 2 →',
-                            totpInfo
+                            totpInfo,
+                            mostrarTotpInicial: esPrimeraVinculacion,
+                            errorMensaje: ultimoErrorPaso
                         }
                     );
                     if (!codigo) {
@@ -845,11 +878,13 @@ const AppUI = {
                     }
                     try {
                         res = await ApiService.verificarLogin2FA(res.challengeToken, codigo);
+                        ultimoErrorPaso = '';
                         if (res.requiere2FA && res.paso2FA === 'GOOGLE_AUTH') {
                             this.showToast('Correo verificado. Ahora ingresa tu código de Google Authenticator.', 'success');
                         }
                     } catch (stepErr) {
                         const errMsg = stepErr.message || 'Código inválido';
+                        ultimoErrorPaso = errMsg;
                         this.showToast(errMsg, 'error');
                         const fatal = /expir|intentos|solicita uno nuevo/i.test(errMsg);
                         if (fatal) {
