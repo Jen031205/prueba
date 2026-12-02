@@ -10,6 +10,7 @@ import com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest;
 import com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordResponse;
 import com.proyecto.servicios.model.auth.Verificar2FARecuperacionRequest;
 import com.proyecto.servicios.model.auth.Verificar2FARecuperacionResponse;
+import com.proyecto.servicios.model.auth.VerificarCodigoAuthRequest;
 import com.proyecto.servicios.service.auth.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,9 +40,15 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Iniciar sesión (Login)",
-               description = "Valida correo y contraseña. Si son distintos a los registrados, retorna alerta HTTP 401. Si son correctos, inicia sesión con temporizador de inactividad de 5 minutos que se cierra automáticamente.")
+               description = "Valida correo y contraseña y envía un código de verificación. La sesión se crea únicamente después de validar ese código.")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/login/verificar-2fa")
+    @Operation(summary = "Completar el inicio de sesión con un código enviado por correo")
+    public ResponseEntity<LoginResponse> verificarLogin2FA(@Valid @RequestBody VerificarCodigoAuthRequest request) {
+        return ResponseEntity.ok(authService.verificarLogin2FA(request.getChallengeToken(), request.getCodigo()));
     }
 
     @GetMapping("/validar-sesion")
@@ -92,15 +99,25 @@ public class AuthController {
 
     @PostMapping("/registro")
     @Operation(summary = "Registrar nuevo usuario",
-               description = "Permite registrar un nuevo usuario con correo, contraseña y nombre para poder iniciar sesión.")
+               description = "Envía un código al correo indicado. La cuenta se crea solamente después de verificarlo.")
     public ResponseEntity<Map<String, Object>> registrar(@Valid @RequestBody RegistroUsuarioRequest request) {
-        Usuario usuario = authService.registrar(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                "mensaje", "Usuario registrado exitosamente",
-                "id", usuario.getId(),
-                "correo", usuario.getCorreo(),
-                "nombre", usuario.getNombre()
-        ));
+        return ResponseEntity.accepted().body(authService.iniciarRegistro(request));
+    }
+
+    @PostMapping("/registro/verificar")
+    @Operation(summary = "Verificar el correo y activar la cuenta (retorna QR único para Google Authenticator)")
+    public ResponseEntity<Map<String, Object>> verificarRegistro(@Valid @RequestBody VerificarCodigoAuthRequest request) {
+        Usuario usuario = authService.verificarRegistro(request.getChallengeToken(), request.getCodigo());
+        Map<String, String> totp = authService.obtenerDatosEnrolamientoTotp(usuario);
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("mensaje", "Correo verificado y usuario registrado exitosamente. Vincula Google Authenticator con el QR único.");
+        body.put("id", usuario.getId());
+        body.put("correo", usuario.getCorreo());
+        body.put("nombre", usuario.getNombre());
+        if (totp != null && !totp.isEmpty()) {
+            body.putAll(totp);
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     @PostMapping("/recuperar-password/solicitar")

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../models/catalogo_model.dart';
@@ -832,6 +833,12 @@ class _DetallePagoScreenState extends State<DetallePagoScreen> {
                     // Referencia
                     TextField(
                       controller: _referenciaController,
+                      maxLength: 10,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
                       onChanged: (_) {
                         if (_validacionResult != null) {
                           setState(() => _validacionResult = null);

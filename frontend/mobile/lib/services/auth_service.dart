@@ -78,19 +78,9 @@ class AuthService {
     if (response.statusCode == 200) {
       final data = jsonDecode(utf8.decode(response.bodyBytes));
       final loginResp = LoginResponse.fromJson(data);
-      ApiConfig.authToken = loginResp.token;
-      ApiConfig.userEmail = loginResp.correo;
-      ApiConfig.userName = loginResp.nombre;
-      if (loginResp.clienteId != null) {
-        ApiConfig.userId = loginResp.clienteId;
+      if (!loginResp.requiere2FA) {
+        _guardarSesion(loginResp);
       }
-      if (loginResp.numeroCuenta != null && loginResp.numeroCuenta!.isNotEmpty) {
-        ApiConfig.currentAccount = loginResp.numeroCuenta;
-      }
-      if (loginResp.saldo != null) {
-        ApiConfig.saldo = loginResp.saldo;
-      }
-      resetInactivityTimer();
       return loginResp;
     } else {
       String mensaje = 'Error al iniciar sesión (${response.statusCode})';
@@ -102,6 +92,41 @@ class AuthService {
     }
   }
 
+  Future<LoginResponse> verificarLogin2FA(String challengeToken, String codigo) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/auth/login/verificar-2fa');
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'challengeToken': challengeToken, 'codigo': codigo}),
+    );
+
+    if (response.statusCode == 200) {
+      final loginResp = LoginResponse.fromJson(jsonDecode(utf8.decode(response.bodyBytes)));
+      if (!loginResp.requiere2FA) {
+        _guardarSesion(loginResp);
+      }
+      return loginResp;
+    }
+
+    throw Exception(_mensajeError(response, 'Error al verificar el código'));
+  }
+
+  void _guardarSesion(LoginResponse loginResp) {
+    ApiConfig.authToken = loginResp.token;
+    ApiConfig.userEmail = loginResp.correo;
+    ApiConfig.userName = loginResp.nombre;
+    if (loginResp.clienteId != null) {
+      ApiConfig.userId = loginResp.clienteId;
+    }
+    if (loginResp.numeroCuenta != null && loginResp.numeroCuenta!.isNotEmpty) {
+      ApiConfig.currentAccount = loginResp.numeroCuenta;
+    }
+    if (loginResp.saldo != null) {
+      ApiConfig.saldo = loginResp.saldo;
+    }
+    resetInactivityTimer();
+  }
+
   Future<Map<String, dynamic>> registro(String nombre, String correo, String password) async {
     final url = Uri.parse('${ApiConfig.baseUrl}/auth/registro');
     final response = await http.post(
@@ -110,15 +135,33 @@ class AuthService {
       body: jsonEncode(RegistroUsuarioRequest(nombre: nombre, correo: correo, password: password).toJson()),
     );
 
-    if (response.statusCode == 201 || response.statusCode == 200) {
+    if (response.statusCode == 202 || response.statusCode == 201 || response.statusCode == 200) {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } else {
-      String mensaje = 'Error al registrar usuario';
-      try {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        mensaje = data['mensaje'] ?? data['error'] ?? mensaje;
-      } catch (_) {}
-      throw Exception(mensaje);
+      throw Exception(_mensajeError(response, 'Error al registrar usuario'));
+    }
+  }
+
+  Future<Map<String, dynamic>> verificarRegistro(String challengeToken, String codigo) async {
+    final url = Uri.parse('${ApiConfig.baseUrl}/auth/registro/verificar');
+    final response = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'challengeToken': challengeToken, 'codigo': codigo}),
+    );
+
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      return jsonDecode(utf8.decode(response.bodyBytes));
+    }
+    throw Exception(_mensajeError(response, 'Error al verificar el correo'));
+  }
+
+  String _mensajeError(http.Response response, String fallback) {
+    try {
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data['mensaje'] ?? data['message'] ?? data['error'] ?? fallback;
+    } catch (_) {
+      return '$fallback (${response.statusCode})';
     }
   }
 

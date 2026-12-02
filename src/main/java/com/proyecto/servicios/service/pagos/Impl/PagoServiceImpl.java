@@ -628,12 +628,11 @@ public class PagoServiceImpl implements PagoService {
 
         String servicioNombre = prodOpt.map(Producto::getServicio).orElse("Servicio");
         String productoNombre = prodOpt.map(Producto::getProducto).orElse("Producto #" + request.getIdProducto());
+        Integer idCatTipoServicio = prodOpt.map(Producto::getIdCatTipoServicio).orElse(null);
         String sUpper = (servicioNombre + " " + productoNombre).toUpperCase(Locale.ROOT);
 
         // Recargas telefónicas (Telcel, Movistar, AT&T, Unefon, Bait, etc.)
-        if (sUpper.contains("TELCEL") || sUpper.contains("MOVISTAR") || sUpper.contains("AT&T")
-                || sUpper.contains("UNEFON") || sUpper.contains("BAIT") || sUpper.contains("RECARGA")
-                || sUpper.contains("VIRGIN") || sUpper.contains("TELEFON")) {
+        if (esRecargaTelefonica(servicioNombre, productoNombre, idCatTipoServicio)) {
             boolean esValido = ref.matches("^\\d{10}$");
             return ValidacionReferenciaResponse.builder()
                     .valida(esValido)
@@ -648,15 +647,15 @@ public class PagoServiceImpl implements PagoService {
 
         // CFE (Luz)
         if (sUpper.contains("CFE") || sUpper.contains("LUZ") || sUpper.contains("ELECTRICIDAD")) {
-            boolean esValido = ref.matches("^\\d{14,30}$");
+            boolean esValido = ref.matches("^\\d{10}$") || ref.matches("^\\d{14,30}$");
             return ValidacionReferenciaResponse.builder()
                     .valida(esValido)
                     .servicio(servicioNombre)
                     .producto(productoNombre)
                     .tipoReferenciaEsperada("Número de servicio CFE")
-                    .formatoRequerido("Entre 14 y 30 dígitos numéricos")
+                    .formatoRequerido("10 dígitos numéricos (o 14 a 30 dígitos)")
                     .referenciaIngresada(ref)
-                    .mensaje(esValido ? "Número de servicio CFE validado correctamente" : "El número de servicio CFE debe tener entre 14 y 30 dígitos numéricos")
+                    .mensaje(esValido ? "Número de servicio CFE validado correctamente" : "El número de servicio CFE debe contener 10 dígitos numéricos")
                     .build();
         }
 
@@ -668,36 +667,36 @@ public class PagoServiceImpl implements PagoService {
                     .servicio(servicioNombre)
                     .producto(productoNombre)
                     .tipoReferenciaEsperada("Teléfono o Línea de captura Telmex")
-                    .formatoRequerido("10 dígitos de teléfono o 14 a 20 dígitos de línea de captura")
+                    .formatoRequerido("10 dígitos numéricos")
                     .referenciaIngresada(ref)
-                    .mensaje(esValido ? "Referencia Telmex validada correctamente" : "La referencia Telmex debe ser de 10 dígitos (teléfono) o de 14 a 20 dígitos")
+                    .mensaje(esValido ? "Referencia Telmex validada correctamente" : "La referencia Telmex debe contener 10 dígitos numéricos")
                     .build();
         }
 
         // Sky / VeTV
         if (sUpper.contains("SKY") || sUpper.contains("VETV")) {
-            boolean esValido = ref.matches("^\\d{12}$");
+            boolean esValido = ref.matches("^\\d{10}$") || ref.matches("^\\d{12}$");
             return ValidacionReferenciaResponse.builder()
                     .valida(esValido)
                     .servicio(servicioNombre)
                     .producto(productoNombre)
                     .tipoReferenciaEsperada("Número de cuenta Sky/VeTV")
-                    .formatoRequerido("12 dígitos numéricos")
+                    .formatoRequerido("10 dígitos numéricos")
                     .referenciaIngresada(ref)
-                    .mensaje(esValido ? "Número de cuenta Sky validado correctamente" : "El número de cuenta Sky/VeTV debe contener 12 dígitos")
+                    .mensaje(esValido ? "Número de cuenta Sky validado correctamente" : "El número de cuenta Sky/VeTV debe contener 10 dígitos numéricos")
                     .build();
         }
 
-        // Validación general para otros servicios
-        boolean esValido = ref.length() >= 4 && ref.length() <= 40 && ref.matches("^[a-zA-Z0-9\\-]+$");
+        // Validación general para otros servicios (máximo 10 caracteres)
+        boolean esValido = ref.length() >= 4 && ref.length() <= 10 && ref.matches("^[a-zA-Z0-9\\-]+$");
         return ValidacionReferenciaResponse.builder()
                 .valida(esValido)
                 .servicio(servicioNombre)
                 .producto(productoNombre)
                 .tipoReferenciaEsperada("Referencia de pago")
-                .formatoRequerido("De 4 a 40 caracteres alfanuméricos")
+                .formatoRequerido("Entre 4 y 10 dígitos numéricos")
                 .referenciaIngresada(ref)
-                .mensaje(esValido ? "Referencia validada correctamente" : "La referencia debe contener entre 4 y 40 caracteres alfanuméricos sin espacios")
+                .mensaje(esValido ? "Referencia validada correctamente" : "La referencia debe contener entre 4 y 10 dígitos numéricos")
                 .build();
     }
 
@@ -766,9 +765,9 @@ public class PagoServiceImpl implements PagoService {
                     .hasDigitoVerificador(p.getHasDigitoVerificador())
                     .leyenda(resolverLeyenda(p.getServicio(), p.getProducto(), p.getLeyenda()))
                     .logoUrl(resolverLogo(p.getServicio(), p.getProducto()))
-                    .placeholderReferencia(resolverPlaceholder(p.getServicio(), p.getProducto()))
-                    .longitudMinima(resolverLongitudMinima(p.getServicio(), p.getProducto()))
-                    .longitudMaxima(resolverLongitudMaxima(p.getServicio(), p.getProducto()))
+                    .placeholderReferencia(resolverPlaceholder(p.getServicio(), p.getProducto(), p.getIdCatTipoServicio()))
+                    .longitudMinima(resolverLongitudMinima(p.getServicio(), p.getProducto(), p.getIdCatTipoServicio()))
+                    .longitudMaxima(resolverLongitudMaxima(p.getServicio(), p.getProducto(), p.getIdCatTipoServicio()))
                     .build());
         }
         return items;
@@ -982,9 +981,19 @@ public class PagoServiceImpl implements PagoService {
         return "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=128&auto=format&fit=crop&q=80";
     }
 
-    private String resolverPlaceholder(String servicio, String producto) {
+    private boolean esRecargaTelefonica(String servicio, String producto, Integer catTipo) {
+        if (catTipo != null && catTipo == 1) {
+            return true;
+        }
         String s = ((servicio != null ? servicio : "") + " " + (producto != null ? producto : "")).toUpperCase(Locale.ROOT);
-        if (s.contains("TELCEL") || s.contains("MOVISTAR") || s.contains("AT&T") || s.contains("UNEFON") || s.contains("BAIT")) {
+        return s.contains("TELCEL") || s.contains("MOVISTAR") || s.contains("AT&T") || s.contains("ATT")
+                || s.contains("UNEFON") || s.contains("BAIT") || s.contains("RECARGA")
+                || s.contains("VIRGIN") || s.contains("TELEFON");
+    }
+
+    private String resolverPlaceholder(String servicio, String producto, Integer catTipo) {
+        String s = ((servicio != null ? servicio : "") + " " + (producto != null ? producto : "")).toUpperCase(Locale.ROOT);
+        if (esRecargaTelefonica(servicio, producto, catTipo)) {
             return "Ej. 5512345678 (10 dígitos)";
         }
         if (s.contains("CFE")) return "Ej. 12345678901234 (14 a 30 dígitos)";
@@ -993,18 +1002,18 @@ public class PagoServiceImpl implements PagoService {
         return "Número de referencia / servicio";
     }
 
-    private Integer resolverLongitudMinima(String servicio, String producto) {
+    private Integer resolverLongitudMinima(String servicio, String producto, Integer catTipo) {
         String s = ((servicio != null ? servicio : "") + " " + (producto != null ? producto : "")).toUpperCase(Locale.ROOT);
-        if (s.contains("TELCEL") || s.contains("MOVISTAR") || s.contains("AT&T") || s.contains("UNEFON") || s.contains("BAIT")) return 10;
+        if (esRecargaTelefonica(servicio, producto, catTipo)) return 10;
         if (s.contains("CFE")) return 14;
         if (s.contains("TELMEX")) return 10;
         if (s.contains("SKY") || s.contains("VETV")) return 12;
         return 4;
     }
 
-    private Integer resolverLongitudMaxima(String servicio, String producto) {
+    private Integer resolverLongitudMaxima(String servicio, String producto, Integer catTipo) {
         String s = ((servicio != null ? servicio : "") + " " + (producto != null ? producto : "")).toUpperCase(Locale.ROOT);
-        if (s.contains("TELCEL") || s.contains("MOVISTAR") || s.contains("AT&T") || s.contains("UNEFON") || s.contains("BAIT")) return 10;
+        if (esRecargaTelefonica(servicio, producto, catTipo)) return 10;
         if (s.contains("CFE")) return 30;
         if (s.contains("TELMEX")) return 20;
         if (s.contains("SKY") || s.contains("VETV")) return 12;

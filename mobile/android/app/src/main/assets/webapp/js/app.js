@@ -460,9 +460,269 @@ const AppUI = {
         if (loginEmail) loginEmail.value = '';
         if (loginPass) loginPass.value = '';
 
+        this.updateServerLabel();
         AuthManager.init();
         this.poblarEstados();
         this.bindEvents();
+    },
+
+    updateServerLabel() {
+        const label = document.getElementById('active-server-label');
+        if (label && window.ApiConfig) {
+            label.innerText = ApiConfig.getBaseUrl();
+        }
+    },
+
+    openServerConfigModal() {
+        const modal = document.getElementById('modal-server-config');
+        const input = document.getElementById('server-config-url');
+        if (input && window.ApiConfig) {
+            input.value = ApiConfig.getBaseUrl();
+        }
+        if (modal) modal.classList.remove('hidden');
+    },
+
+    closeServerConfigModal() {
+        document.getElementById('modal-server-config')?.classList.add('hidden');
+    },
+
+    applyServerPreset(url) {
+        const input = document.getElementById('server-config-url');
+        if (input) input.value = url;
+    },
+
+    saveServerConfig() {
+        const input = document.getElementById('server-config-url');
+        const url = input ? input.value.trim() : '';
+        if (!url || !/^https?:\/\/.+/i.test(url)) {
+            this.showToast('Ingresa una URL válida (http:// o https://)', 'error');
+            return;
+        }
+        ApiConfig.setBaseUrl(url);
+        this.updateServerLabel();
+        this.closeServerConfigModal();
+        this.showToast(`Servidor actualizado: ${ApiConfig.getBaseUrl()}`, 'success');
+    },
+
+    _renderQrEnContenedor(container, otpUri, totpQrUrl) {
+        if (!container) return;
+        container.innerHTML = '';
+        if (typeof QRCode !== 'undefined' && otpUri) {
+            const tmp = document.createElement('div');
+            const qrGen = new QRCode(tmp, { text: otpUri, width: 184, height: 184, correctLevel: QRCode.CorrectLevel.L });
+            const model = qrGen._oQRCode;
+            if (model) {
+                const count = model.getModuleCount();
+                const quiet = 4;
+                const scale = Math.max(4, Math.floor(184 / (count + quiet * 2)));
+                const size = (count + quiet * 2) * scale;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                canvas.style.width = size + 'px';
+                canvas.style.height = size + 'px';
+                canvas.style.imageRendering = 'pixelated';
+                canvas.className = 'rounded-xl border border-purple-200/80 shadow-sm bg-white';
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = false;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, size, size);
+                ctx.fillStyle = '#000000';
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (model.isDark(r, c)) {
+                            ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+                        }
+                    }
+                }
+                container.appendChild(canvas);
+                return;
+            }
+            container.appendChild(tmp);
+            return;
+        }
+        if (totpQrUrl) {
+            const img = document.createElement('img');
+            img.src = totpQrUrl;
+            img.alt = 'QR Google Authenticator';
+            img.className = 'w-44 h-44 rounded-xl border border-purple-200 p-1 bg-white shadow-sm';
+            container.appendChild(img);
+        }
+    },
+
+    solicitarCodigoVerificacion(correoDestino, titulo, opciones = {}) {
+        const opts = (typeof opciones === 'object' && opciones !== null)
+            ? opciones
+            : { paso: opciones ? 'GOOGLE_AUTH' : 'CORREO' };
+        const esGoogleAuth = opts.paso === 'GOOGLE_AUTH';
+        const badge = opts.badge || (esGoogleAuth ? 'Paso 2 de 2 · Google Authenticator' : 'Verificación por Correo');
+        const icono = esGoogleAuth ? '🛡️' : '✉️';
+        const subtituloHeader = opts.subtituloHeader || (esGoogleAuth ? 'Doble Factor (2FA)' : 'Seguridad GestoPago');
+        const textoBoton = opts.textoBoton || (esGoogleAuth ? 'Confirmar Acceso ✦' : 'Verificar Código ✦');
+        const labelInput = esGoogleAuth ? 'Token dinámico de 6 dígitos (Google Authenticator)' : 'Código de 6 dígitos enviado a tu correo';
+        const mensaje = opts.mensaje || (esGoogleAuth
+            ? 'Abre tu app Google Authenticator e ingresa el código dinámico de 6 dígitos de tu cuenta BancoIntegrador.'
+            : `Se envió una notificación con tu código de 6 dígitos a ${correoDestino || 'tu correo registrado'}.`);
+        const totpInfo = opts.totpInfo || null;
+
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto';
+            overlay.innerHTML = `
+                <form class="y2k-glass w-full max-w-md my-auto overflow-hidden border border-white/90 shadow-2xl bg-white/95 animate-cute-pop rounded-3xl">
+                    <div class="p-5 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center text-xl shrink-0 shadow-inner">${icono}</div>
+                            <div class="min-w-0">
+                                <h2 class="auth-v-title font-syne font-black text-base sm:text-lg leading-tight truncate"></h2>
+                                <p class="auth-v-subtitle text-xs text-purple-100 font-jakarta truncate"></p>
+                            </div>
+                        </div>
+                        <button type="button" class="auth-verification-cancel w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold flex items-center justify-center transition cursor-pointer shrink-0">&times;</button>
+                    </div>
+                    <div class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="auth-v-badge px-3 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200/80 text-[11px] font-bold font-jakarta"></span>
+                            <span class="text-[11px] font-mono text-purple-500 font-bold">2FA Activo</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-100 text-xs text-slate-700 font-jakarta leading-relaxed">
+                            <p class="auth-v-msg"></p>
+                        </div>
+                        <div class="auth-v-totp-box hidden p-3.5 rounded-2xl bg-violet-50/70 border border-violet-200/80 space-y-2.5 text-center">
+                            <p class="text-[11px] text-violet-900 font-jakarta leading-snug">
+                                <strong>Primera vinculación:</strong> escanea este QR en <strong>Google Authenticator</strong>. Solo se mostrará esta única vez.
+                            </p>
+                            <div class="auth-v-qr flex justify-center py-1"></div>
+                            <div class="bg-white/80 border border-purple-100 rounded-xl p-2 space-y-1">
+                                <p class="text-[10px] text-slate-500 font-jakarta">Clave manual:</p>
+                                <code class="auth-v-secret block font-mono text-[11px] font-bold text-violet-900 break-all"></code>
+                                <button type="button" class="auth-v-copy mt-1 px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-[10px] font-bold cursor-pointer">Copiar clave</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="auth-v-label block text-xs font-bold text-slate-700 font-jakarta mb-1.5" for="auth-verification-code"></label>
+                            <input id="auth-verification-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                                maxlength="6" pattern="\\d{6}" required placeholder="000000"
+                                class="w-full px-4 py-3.5 text-center font-mono text-2xl font-bold tracking-[0.45em] text-violet-900 input-y2k outline-none focus:ring-2 focus:ring-purple-400">
+                        </div>
+                        <div class="pt-3 border-t border-purple-100 flex items-center justify-end gap-2.5">
+                            <button type="button" class="auth-verification-cancel px-4 py-2.5 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer font-jakarta">Cancelar</button>
+                            <button type="submit" class="auth-v-submit btn-cyber-cute px-5 py-2.5 text-xs font-bold cursor-pointer"></button>
+                        </div>
+                    </div>
+                </form>`;
+
+            const form = overlay.querySelector('form');
+            const input = overlay.querySelector('#auth-verification-code');
+            overlay.querySelector('.auth-v-title').textContent = titulo;
+            overlay.querySelector('.auth-v-subtitle').textContent = subtituloHeader;
+            overlay.querySelector('.auth-v-badge').textContent = badge;
+            overlay.querySelector('.auth-v-msg').textContent = mensaje;
+            overlay.querySelector('.auth-v-label').textContent = labelInput;
+            overlay.querySelector('.auth-v-submit').textContent = textoBoton;
+
+            if (totpInfo && (totpInfo.totpSecret || totpInfo.totpUri)) {
+                const totpBox = overlay.querySelector('.auth-v-totp-box');
+                totpBox.classList.remove('hidden');
+                overlay.querySelector('.auth-v-secret').textContent = totpInfo.totpSecret || '';
+                const otpUri = totpInfo.totpUri || `otpauth://totp/BancoIntegrador:${encodeURIComponent(totpInfo.correo || '')}?secret=${totpInfo.totpSecret}&issuer=BancoIntegrador`;
+                this._renderQrEnContenedor(overlay.querySelector('.auth-v-qr'), otpUri, totpInfo.totpQrUrl);
+                overlay.querySelector('.auth-v-copy')?.addEventListener('click', () => {
+                    if (totpInfo.totpSecret && navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(totpInfo.totpSecret).then(() => {
+                            this.showToast('Clave secreta copiada al portapapeles', 'success');
+                        }).catch(() => {});
+                    }
+                });
+            }
+
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/\D/g, '').slice(0, 6);
+            });
+
+            let terminado = false;
+            const cerrar = value => {
+                if (terminado) return;
+                terminado = true;
+                overlay.remove();
+                resolve(value);
+            };
+            overlay.querySelectorAll('.auth-verification-cancel').forEach(btn => {
+                btn.addEventListener('click', () => cerrar(null));
+            });
+            overlay.addEventListener('click', event => {
+                if (event.target === overlay) cerrar(null);
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                if (!/^\d{6}$/.test(input.value)) {
+                    input.focus();
+                    return;
+                }
+                cerrar(input.value);
+            });
+            document.body.appendChild(overlay);
+            input.focus();
+        });
+    },
+
+    mostrarEnrolamientoGoogleAuth(correo, totpSecret, totpUri, totpQrUrl) {
+        return new Promise(resolve => {
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-slate-900/50 backdrop-blur-md z-[100] flex items-center justify-center p-4 overflow-y-auto';
+            overlay.innerHTML = `
+                <div class="y2k-glass w-full max-w-md my-auto overflow-hidden border border-white/90 shadow-2xl bg-white/95 animate-cute-pop rounded-3xl">
+                    <div class="p-5 bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center text-xl shrink-0 shadow-inner">🛡️</div>
+                        <div>
+                            <h2 class="font-syne font-black text-base sm:text-lg leading-tight">Vincula Google Authenticator</h2>
+                            <p class="text-xs text-purple-100 font-jakarta">Paso 2 de 2 · Activación de Doble Factor</p>
+                        </div>
+                    </div>
+                    <div class="p-5 sm:p-6 space-y-4 max-h-[75vh] overflow-y-auto text-center">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold font-jakarta">
+                            ✓ Correo verificado correctamente
+                        </div>
+                        <p class="text-xs text-slate-600 font-jakarta leading-relaxed">
+                            Escanea este código QR con <strong>Google Authenticator</strong> para activar tu doble factor (2FA).
+                            Por seguridad, este QR <strong>solo se muestra una vez</strong> y no volverá a aparecer al iniciar sesión.
+                        </p>
+                        <div id="enroll-qr-box" class="flex justify-center py-1"></div>
+                        <div class="bg-purple-50/80 border border-purple-200/80 rounded-2xl p-3 space-y-1.5">
+                            <p class="text-[11px] text-slate-600 font-jakarta">Clave secreta (ingreso manual):</p>
+                            <code id="enroll-secret-text" class="block font-mono text-xs font-bold text-violet-900 break-all"></code>
+                            <button type="button" id="enroll-copy-btn" class="mt-1 px-3 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-800 text-[11px] font-bold cursor-pointer transition">
+                                Copiar clave
+                            </button>
+                        </div>
+                        <button type="button" id="enroll-done-btn" class="btn-cyber-cute w-full py-3 text-xs font-bold cursor-pointer">
+                            Ya lo vinculé, ir a Iniciar Sesión ✦
+                        </button>
+                    </div>
+                </div>`;
+
+            const secretEl = overlay.querySelector('#enroll-secret-text');
+            if (secretEl) secretEl.textContent = totpSecret || '';
+
+            const qrBox = overlay.querySelector('#enroll-qr-box');
+            const otpUri = totpUri || `otpauth://totp/BancoIntegrador:${encodeURIComponent(correo || '')}?secret=${totpSecret}&issuer=BancoIntegrador`;
+            this._renderQrEnContenedor(qrBox, otpUri, totpQrUrl);
+
+            overlay.querySelector('#enroll-copy-btn')?.addEventListener('click', () => {
+                if (totpSecret && navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(totpSecret).then(() => {
+                        this.showToast('Clave secreta copiada al portapapeles', 'success');
+                    }).catch(() => {});
+                }
+            });
+
+            overlay.querySelector('#enroll-done-btn')?.addEventListener('click', () => {
+                overlay.remove();
+                resolve();
+            });
+
+            document.body.appendChild(overlay);
+        });
     },
 
     poblarEstados() {
@@ -554,7 +814,52 @@ const AppUI = {
             btn.disabled = true;
             btn.innerHTML = 'Iniciando...';
             try {
-                const res = await ApiService.login(email, pass);
+                let res = await ApiService.login(email, pass);
+                while (res.requiere2FA) {
+                    const esPasoGoogle = res.paso2FA === 'GOOGLE_AUTH';
+                    const totpInfo = esPasoGoogle && (res.totpSecret || res.totpUri)
+                        ? {
+                            correo: res.correo || email,
+                            totpSecret: res.totpSecret,
+                            totpUri: res.totpUri,
+                            totpQrUrl: res.totpQrUrl
+                        }
+                        : null;
+                    const codigo = await this.solicitarCodigoVerificacion(
+                        res.correoDestino,
+                        esPasoGoogle ? 'Google Authenticator' : 'Verifica tu Correo',
+                        {
+                            paso: esPasoGoogle ? 'GOOGLE_AUTH' : 'CORREO',
+                            badge: esPasoGoogle ? 'Paso 2 de 2 · Google Auth' : 'Paso 1 de 2 · Correo',
+                            subtituloHeader: esPasoGoogle ? 'Segundo Factor (TOTP)' : 'Verificación de Inicio de Sesión',
+                            mensaje: res.mensaje || (esPasoGoogle
+                                ? 'Correo verificado. Ahora ingresa el token dinámico de 6 dígitos de tu app Google Authenticator.'
+                                : `Se envió una notificación con tu código de 6 dígitos a ${res.correoDestino || 'tu correo registrado'}.`),
+                            textoBoton: esPasoGoogle ? 'Confirmar Acceso ✦' : 'Continuar al Paso 2 →',
+                            totpInfo
+                        }
+                    );
+                    if (!codigo) {
+                        this.showToast('El inicio de sesión quedó pendiente de verificación.', 'info');
+                        return;
+                    }
+                    try {
+                        res = await ApiService.verificarLogin2FA(res.challengeToken, codigo);
+                        if (res.requiere2FA && res.paso2FA === 'GOOGLE_AUTH') {
+                            this.showToast('Correo verificado. Ahora ingresa tu código de Google Authenticator.', 'success');
+                        }
+                    } catch (stepErr) {
+                        const errMsg = stepErr.message || 'Código inválido';
+                        this.showToast(errMsg, 'error');
+                        const fatal = /expir|intentos|solicita uno nuevo/i.test(errMsg);
+                        if (fatal) {
+                            return;
+                        }
+                    }
+                }
+                if (!res.token) {
+                    throw new Error('No se pudo completar la verificación de inicio de sesión.');
+                }
                 AuthManager.setUser({
                     nombre: res.nombre,
                     correo: res.correo,
@@ -914,9 +1219,33 @@ const AppUI = {
             };
 
             btn.disabled = true;
-            btn.innerHTML = '✦ Registrando y Abriendo Cuenta...';
+            btn.innerHTML = '✦ Enviando código de verificación...';
             try {
-                await ApiService.registro(payload);
+                const challenge = await ApiService.registro(payload);
+                const codigo = await this.solicitarCodigoVerificacion(
+                    challenge.correoDestino,
+                    'Verifica tu Correo',
+                    {
+                        paso: 'CORREO',
+                        badge: 'Paso 1 de 2 · Registro',
+                        subtituloHeader: 'Activación de Cuenta',
+                        mensaje: `Ingresa el código de 6 dígitos enviado a ${challenge.correoDestino || 'tu correo registrado'} para activar tu cuenta.`,
+                        textoBoton: 'Activar Cuenta ✦'
+                    }
+                );
+                if (!codigo) {
+                    this.showToast('Tu cuenta no se activó. Puedes volver a enviar el registro para solicitar otro código.', 'info');
+                    return;
+                }
+                const regResult = await ApiService.verificarRegistro(challenge.challengeToken, codigo);
+                if (regResult && (regResult.totpSecret || regResult.totpUri)) {
+                    await this.mostrarEnrolamientoGoogleAuth(
+                        regResult.correo || email,
+                        regResult.totpSecret,
+                        regResult.totpUri,
+                        regResult.totpQrUrl
+                    );
+                }
                 AppUI.showToast('¡Cuenta digital creada con éxito! Ya puedes iniciar sesión con tus credenciales.', 'success');
                 AppUI.switchAuthTab('login');
                 const loginEmail = document.getElementById('login-email');
@@ -1881,16 +2210,21 @@ const AppUI = {
         }).join('');
     },
 
+    getReferenceConstraints(item) {
+        // Límite estricto de máximo 10 dígitos numéricos en el campo Referencia / Teléfono / Contrato
+        return { maxLen: 10, digitsOnly: true };
+    },
+
     checkReferenceFormat(servicio, producto, ref) {
         if (!ref) {
-            return { valida: false, mensaje: 'Ingresa la referencia requerida para continuar', hint: 'Referencia requerida' };
+            return { valida: false, mensaje: 'Ingresa la referencia requerida para continuar', hint: 'Máximo 10 dígitos numéricos' };
         }
         const sUpper = ((servicio || '') + ' ' + (producto || '')).toUpperCase();
 
         // 1. Telefonía y Recargas (Telcel, Movistar, AT&T, Unefon, Bait, etc.): 10 dígitos numéricos
         if (sUpper.includes('TELCEL') || sUpper.includes('MOVISTAR') || sUpper.includes('AT&T')
-                || sUpper.includes('UNEFON') || sUpper.includes('BAIT') || sUpper.includes('RECARGA')
-                || sUpper.includes('VIRGIN') || sUpper.includes('TELEFON')) {
+                || sUpper.includes('ATT') || sUpper.includes('UNEFON') || sUpper.includes('BAIT')
+                || sUpper.includes('RECARGA') || sUpper.includes('VIRGIN') || sUpper.includes('TELEFON')) {
             const esValido = /^\d{10}$/.test(ref);
             return {
                 valida: esValido,
@@ -1899,42 +2233,23 @@ const AppUI = {
             };
         }
 
-        // 2. CFE (Luz): 14 a 30 dígitos numéricos
-        if (sUpper.includes('CFE') || sUpper.includes('LUZ') || sUpper.includes('ELECTRICIDAD')) {
-            const esValido = /^\d{14,30}$/.test(ref);
+        // 2. CFE, Telmex, Sky/VeTV: 10 dígitos numéricos
+        if (sUpper.includes('CFE') || sUpper.includes('LUZ') || sUpper.includes('ELECTRICIDAD')
+                || sUpper.includes('TELMEX') || sUpper.includes('SKY') || sUpper.includes('VETV')) {
+            const esValido = /^\d{10}$/.test(ref);
             return {
                 valida: esValido,
-                mensaje: esValido ? 'Número de servicio CFE válido' : 'El número de servicio CFE debe tener entre 14 y 30 dígitos numéricos',
-                hint: 'Entre 14 y 30 dígitos numéricos'
+                mensaje: esValido ? 'Referencia validada correctamente' : 'La referencia debe contener exactamente 10 dígitos numéricos',
+                hint: '10 dígitos numéricos'
             };
         }
 
-        // 3. Telmex: 10 dígitos o 14 a 20 dígitos
-        if (sUpper.includes('TELMEX')) {
-            const esValido = /^\d{10}$/.test(ref) || /^\d{14,20}$/.test(ref);
-            return {
-                valida: esValido,
-                mensaje: esValido ? 'Referencia Telmex validada correctamente' : 'La referencia Telmex debe ser de 10 dígitos (teléfono) o de 14 a 20 dígitos (línea de captura)',
-                hint: '10 dígitos (teléfono) o 14-20 dígitos (línea de captura)'
-            };
-        }
-
-        // 4. Sky / VeTV: 12 dígitos
-        if (sUpper.includes('SKY') || sUpper.includes('VETV')) {
-            const esValido = /^\d{12}$/.test(ref);
-            return {
-                valida: esValido,
-                mensaje: esValido ? 'Número de cuenta Sky validado' : 'El número de cuenta Sky/VeTV debe contener exactamente 12 dígitos',
-                hint: '12 dígitos numéricos'
-            };
-        }
-
-        // 5. Validación general: 4 a 40 caracteres alfanuméricos
-        const esValido = ref.length >= 4 && ref.length <= 40 && /^[a-zA-Z0-9\-]+$/.test(ref);
+        // 3. Validación general: 4 a 10 dígitos numéricos
+        const esValido = /^\d{4,10}$/.test(ref);
         return {
             valida: esValido,
-            mensaje: esValido ? 'Referencia alfanumérica válida' : 'La referencia debe contener entre 4 y 40 caracteres alfanuméricos sin espacios',
-            hint: 'Entre 4 y 40 caracteres alfanuméricos'
+            mensaje: esValido ? 'Referencia numérica válida' : 'La referencia debe contener entre 4 y 10 dígitos numéricos',
+            hint: 'Entre 4 y 10 dígitos numéricos (máximo 10)'
         };
     },
 
@@ -1983,7 +2298,11 @@ const AppUI = {
         }
 
         const inputRef = document.getElementById('modal-input-referencia');
+        const refConstraints = this.getReferenceConstraints(item);
         inputRef.value = '';
+        inputRef.maxLength = refConstraints.maxLen;
+        inputRef.setAttribute('maxlength', String(refConstraints.maxLen));
+        inputRef.inputMode = refConstraints.digitsOnly ? 'numeric' : 'text';
         inputRef.placeholder = item.placeholderReferencia || 'Ingresa la referencia requerida';
 
         const feedback = document.getElementById('ref-validation-feedback');
@@ -1991,9 +2310,17 @@ const AppUI = {
         feedback.innerHTML = '';
         btnContinuar.disabled = true;
 
-        // Validación reactiva en tiempo real al escribir
+        // Validación reactiva en tiempo real al escribir (limita estrictamente longitud máxima)
         inputRef.oninput = () => {
-            const val = inputRef.value.trim();
+            let raw = inputRef.value;
+            raw = refConstraints.digitsOnly ? raw.replace(/\D/g, '') : raw.replace(/\s+/g, '');
+            if (raw.length > refConstraints.maxLen) {
+                raw = raw.slice(0, refConstraints.maxLen);
+            }
+            if (inputRef.value !== raw) {
+                inputRef.value = raw;
+            }
+            const val = raw.trim();
             const check = this.checkReferenceFormat(item.servicio, item.producto, val);
             this.isReferenceValid = check.valida;
             btnContinuar.disabled = !check.valida;
@@ -2024,8 +2351,12 @@ const AppUI = {
         };
 
         // Reset 2FA section
+        this.cachedTotpConfig = null;
         const otpInput = document.getElementById('modal-input-otp');
         if (otpInput) otpInput.value = '';
+        const panelTotp = document.getElementById('panel-google-auth-info');
+        if (panelTotp) panelTotp.classList.add('hidden');
+        this.updateConfirmPaymentButtonState();
         const otpStatusMsg = document.getElementById('otp-status-msg');
         if (otpStatusMsg) otpStatusMsg.innerHTML = '';
         const btnOtp = document.getElementById('btn-request-otp');
@@ -2100,6 +2431,9 @@ const AppUI = {
 
         const otpInput = document.getElementById('modal-input-otp');
         if (otpInput) otpInput.value = '';
+        const panelTotp = document.getElementById('panel-google-auth-info');
+        if (panelTotp) panelTotp.classList.add('hidden');
+        this.updateConfirmPaymentButtonState();
         const otpStatusMsg = document.getElementById('otp-status-msg');
         if (otpStatusMsg) otpStatusMsg.innerHTML = '';
         const btnOtp = document.getElementById('btn-request-otp');
@@ -2145,6 +2479,17 @@ const AppUI = {
             const correo = user ? user.correo : null;
 
             const res = await ApiService.solicitar2FA(idCliente, cuenta, correo);
+            if (res && (res.totpSecret || res.totpQrUrl)) {
+                this.cachedTotpConfig = {
+                    secret: res.totpSecret,
+                    qrUrl: res.totpQrUrl,
+                    otpauthUri: res.totpUri
+                };
+                const secretEl = document.getElementById('google-auth-secret-text');
+                const qrEl = document.getElementById('google-auth-qr-img');
+                if (secretEl && res.totpSecret) secretEl.innerText = res.totpSecret;
+                if (qrEl && res.totpQrUrl) qrEl.src = res.totpQrUrl;
+            }
             AppUI.showToast(`Código de autorización enviado al correo registrado`, 'success');
 
             const destinoRaw = (res && res.correoDestino) || correo || 'tu correo registrado';
@@ -2227,8 +2572,21 @@ const AppUI = {
         }
     },
 
+    updateConfirmPaymentButtonState() {
+        const otpInput = document.getElementById('modal-input-otp');
+        const btn = document.getElementById('btn-confirm-payment');
+        if (!btn) return;
+        const val = otpInput ? otpInput.value.trim() : '';
+        btn.disabled = !/^\d{6}$/.test(val);
+    },
+
     async confirmPayment() {
         const otp = document.getElementById('modal-input-otp').value.trim();
+        if (!/^\d{6}$/.test(otp)) {
+            this.showToast('Ingresa el código de 6 dígitos enviado a tu correo o de Google Authenticator para confirmar el pago.', 'error');
+            document.getElementById('modal-input-otp')?.focus();
+            return;
+        }
         const monto = parseFloat(document.getElementById('modal-input-monto').value);
         const ref = document.getElementById('modal-input-referencia').value.trim();
         const cuenta = document.getElementById('modal-input-cuenta').value.trim();
@@ -2720,6 +3078,402 @@ const AppUI = {
         }
     },
 
+    async toggleRecargaSaldoPanel(forceState) {
+        const panel = document.getElementById('panel-recarga-saldo');
+        if (!panel) return;
+        const mostrar = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+        if (mostrar) {
+            panel.classList.remove('hidden');
+            const titularInput = document.getElementById('recarga-titular');
+            const user = AuthManager.getUser();
+            let nombreExacto = this._titularCuentaActual || '';
+
+            // Si aún no se ha cargado el cliente desde el backend, consultarlo en vivo
+            if (!nombreExacto && user && (user.correo || user.numeroCuenta)) {
+                if (titularInput) titularInput.value = 'Cargando titular...';
+                try {
+                    const cliente = await ApiService.consultarCliente(user.correo || user.numeroCuenta);
+                    if (cliente) {
+                        nombreExacto = [cliente.nombre, cliente.segundoNombre, cliente.apellidoPaterno, cliente.apellidoMaterno]
+                            .filter(v => v && String(v).trim())
+                            .join(' ')
+                            .trim();
+                        this._titularCuentaActual = nombreExacto;
+                        if (document.getElementById('prof-nombre-completo') && nombreExacto) {
+                            document.getElementById('prof-nombre-completo').value = nombreExacto;
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            if (titularInput) {
+                titularInput.value = nombreExacto || document.getElementById('prof-nombre-completo')?.value || user?.nombre || '';
+            }
+            await this.cargarTarjetasGuardadas();
+            document.getElementById('recarga-monto')?.focus();
+        } else {
+            panel.classList.add('hidden');
+        }
+    },
+
+    async cargarTarjetasGuardadas(preferirTarjetaId = null) {
+        const user = AuthManager.getUser();
+        const numeroCuenta = document.getElementById('prof-banco-cuenta-raw')?.value || user?.numeroCuenta || this.currentAccount;
+        const cont = document.getElementById('recarga-tarjetas-lista');
+        if (!numeroCuenta || !cont) return;
+
+        try {
+            const lista = await ApiService.listarTarjetas(numeroCuenta);
+            this._tarjetasGuardadas = Array.isArray(lista) ? lista : [];
+        } catch (_) {
+            this._tarjetasGuardadas = [];
+        }
+
+        if (this._tarjetasGuardadas.length > 0) {
+            const targetId = preferirTarjetaId != null
+                ? preferirTarjetaId
+                : (this._tarjetaSeleccionadaId && this._tarjetasGuardadas.some(t => t.id === this._tarjetaSeleccionadaId)
+                    ? this._tarjetaSeleccionadaId
+                    : this._tarjetasGuardadas[0].id);
+            this.seleccionarTarjetaGuardada(targetId);
+        } else {
+            this.seleccionarModoNuevaTarjeta();
+        }
+        this.renderTarjetasGuardadas();
+    },
+
+    renderTarjetasGuardadas() {
+        const cont = document.getElementById('recarga-tarjetas-lista');
+        if (!cont) return;
+        const lista = this._tarjetasGuardadas || [];
+        if (lista.length === 0) {
+            cont.innerHTML = '<p class="text-[11px] text-slate-400 font-jakarta">Aún no tienes tarjetas guardadas. Ingresa una nueva abajo y se guardará automáticamente.</p>';
+            return;
+        }
+
+        cont.innerHTML = '';
+        lista.forEach(t => {
+            const seleccionada = this._tarjetaSeleccionadaId === t.id;
+            const row = document.createElement('div');
+            row.className = `flex items-center justify-between gap-2 p-2.5 rounded-xl border transition cursor-pointer ${
+                seleccionada
+                    ? 'bg-violet-50 border-violet-400 shadow-sm'
+                    : 'bg-white border-purple-100 hover:border-purple-300'
+            }`;
+            row.onclick = () => this.seleccionarTarjetaGuardada(t.id);
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2.5 min-w-0';
+            const badge = document.createElement('span');
+            badge.className = `w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                seleccionada ? 'bg-violet-600 text-white' : 'bg-purple-100 text-purple-700'
+            }`;
+            badge.textContent = seleccionada ? '✓' : '💳';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const title = document.createElement('p');
+            title.className = 'text-xs font-bold text-slate-800 font-mono truncate';
+            title.textContent = `${t.marca || 'Tarjeta'} •••• ${t.ultimos4}${t.alias ? ` · ${t.alias}` : ''}`;
+            const sub = document.createElement('p');
+            sub.className = 'text-[10px] text-slate-500 font-jakarta truncate';
+            sub.textContent = `${t.nombreTitular || ''} · Vence ${t.fechaVencimiento}`;
+            info.appendChild(title);
+            info.appendChild(sub);
+            left.appendChild(badge);
+            left.appendChild(info);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = 'Eliminar tarjeta';
+            delBtn.className = 'px-2 py-1 rounded-lg text-xs text-rose-500 hover:bg-rose-50 transition cursor-pointer shrink-0';
+            delBtn.textContent = '🗑️';
+            delBtn.onclick = ev => this.eliminarTarjetaGuardada(t.id, ev);
+
+            row.appendChild(left);
+            row.appendChild(delBtn);
+            cont.appendChild(row);
+        });
+    },
+
+    seleccionarTarjetaGuardada(tarjetaId) {
+        const lista = this._tarjetasGuardadas || [];
+        const card = lista.find(t => t.id === tarjetaId);
+        if (!card) {
+            this.seleccionarModoNuevaTarjeta();
+            return;
+        }
+        this._tarjetaSeleccionadaId = card.id;
+        document.getElementById('recarga-campos-nueva-tarjeta')?.classList.add('hidden');
+        document.getElementById('btn-guardar-tarjeta')?.classList.add('hidden');
+        const infoBox = document.getElementById('recarga-tarjeta-seleccionada-info');
+        const infoText = document.getElementById('recarga-tarjeta-seleccionada-texto');
+        if (infoBox && infoText) {
+            infoBox.classList.remove('hidden');
+            infoText.textContent = `Usando ${card.marca || 'Tarjeta'} •••• ${card.ultimos4} (Vence ${card.fechaVencimiento}) · Ingresa monto y CVV.`;
+        }
+        this.renderTarjetasGuardadas();
+    },
+
+    seleccionarModoNuevaTarjeta() {
+        this._tarjetaSeleccionadaId = null;
+        document.getElementById('recarga-campos-nueva-tarjeta')?.classList.remove('hidden');
+        document.getElementById('btn-guardar-tarjeta')?.classList.remove('hidden');
+        document.getElementById('recarga-tarjeta-seleccionada-info')?.classList.add('hidden');
+        const titularInput = document.getElementById('recarga-titular');
+        if (titularInput) {
+            titularInput.value = this._titularCuentaActual || document.getElementById('prof-nombre-completo')?.value || AuthManager.getUser()?.nombre || '';
+        }
+        this.renderTarjetasGuardadas();
+    },
+
+    async guardarNuevaTarjeta() {
+        const user = AuthManager.getUser();
+        const numeroCuenta = document.getElementById('prof-banco-cuenta-raw')?.value || user?.numeroCuenta || this.currentAccount;
+        const tarjeta = (document.getElementById('recarga-tarjeta')?.value || '').replace(/\D/g, '');
+        const titular = (document.getElementById('recarga-titular')?.value || '').trim();
+        const vencimiento = (document.getElementById('recarga-vencimiento')?.value || '').trim();
+        const alias = (document.getElementById('recarga-alias')?.value || '').trim();
+        const btn = document.getElementById('btn-guardar-tarjeta');
+
+        if (!numeroCuenta) {
+            this.showToast('No se encontró tu número de cuenta bancaria.', 'error');
+            return;
+        }
+        if (!/^\d{16}$/.test(tarjeta)) {
+            this.showToast('El número de tarjeta debe contener exactamente 16 dígitos.', 'error');
+            document.getElementById('recarga-tarjeta')?.focus();
+            return;
+        }
+        if (titular.length < 3) {
+            this.showToast('No se encontró el nombre del titular de la cuenta.', 'error');
+            return;
+        }
+        const validacionFecha = this.validarFechaVencimientoTarjeta(vencimiento);
+        if (!validacionFecha.valida) {
+            this.showToast(validacionFecha.mensaje, 'error');
+            document.getElementById('recarga-vencimiento')?.focus();
+            return;
+        }
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerText = 'Guardando...';
+        }
+        try {
+            const guardada = await ApiService.guardarTarjeta(numeroCuenta, {
+                numeroTarjeta: tarjeta,
+                nombreTitular: titular,
+                fechaVencimiento: vencimiento,
+                alias: alias || null
+            });
+            document.getElementById('recarga-tarjeta').value = '';
+            document.getElementById('recarga-vencimiento').value = '';
+            if (document.getElementById('recarga-alias')) document.getElementById('recarga-alias').value = '';
+            this.showToast(`Tarjeta ${guardada.marca} •••• ${guardada.ultimos4} guardada correctamente.`, 'success');
+            await this.cargarTarjetasGuardadas(guardada.id);
+        } catch (err) {
+            this.showToast(err.message || 'No se pudo guardar la tarjeta.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerText = 'Guardar Tarjeta';
+            }
+        }
+    },
+
+    async eliminarTarjetaGuardada(tarjetaId, event) {
+        if (event) event.stopPropagation();
+        const user = AuthManager.getUser();
+        const numeroCuenta = document.getElementById('prof-banco-cuenta-raw')?.value || user?.numeroCuenta || this.currentAccount;
+        if (!numeroCuenta || !tarjetaId) return;
+        try {
+            await ApiService.eliminarTarjeta(numeroCuenta, tarjetaId);
+            if (this._tarjetaSeleccionadaId === tarjetaId) {
+                this._tarjetaSeleccionadaId = null;
+            }
+            this.showToast('Tarjeta eliminada de tu cuenta.', 'info');
+            await this.cargarTarjetasGuardadas();
+        } catch (err) {
+            this.showToast(err.message || 'No se pudo eliminar la tarjeta.', 'error');
+        }
+    },
+
+    setRecargaMonto(monto) {
+        const input = document.getElementById('recarga-monto');
+        if (input) {
+            input.value = Number(monto).toFixed(2);
+        }
+    },
+
+    validarFechaVencimientoTarjeta(vencimiento) {
+        const valor = (vencimiento || '').trim();
+        if (!/^\d{2}\/\d{2}$/.test(valor)) {
+            return { valida: false, mensaje: 'Formato inválido: usa MM/AA (ej. 08/28).' };
+        }
+        const [mesStr, anioStr] = valor.split('/');
+        const mes = parseInt(mesStr, 10);
+        const anio = 2000 + parseInt(anioStr, 10);
+        if (mes < 1 || mes > 12) {
+            return { valida: false, mensaje: 'El mes de vencimiento debe estar entre 01 y 12.' };
+        }
+        const hoy = new Date();
+        const anioActual = hoy.getFullYear();
+        const mesActual = hoy.getMonth() + 1;
+        if (anio < anioActual || (anio === anioActual && mes < mesActual)) {
+            return { valida: false, mensaje: `La tarjeta está vencida. Ingresa un mes y año desde ${String(mesActual).padStart(2, '0')}/${String(anioActual).slice(-2)}.` };
+        }
+        if (anio > anioActual + 15) {
+            return { valida: false, mensaje: `El año de vencimiento no puede ser mayor a ${anioActual + 15}.` };
+        }
+        return { valida: true, mensaje: '✓ Fecha vigente' };
+    },
+
+    bindRecargaInputs() {
+        if (this._recargaInputsBound) return;
+        const tarjetaInput = document.getElementById('recarga-tarjeta');
+        const vencInput = document.getElementById('recarga-vencimiento');
+        const cvvInput = document.getElementById('recarga-cvv');
+        const vencMsg = document.getElementById('recarga-venc-msg');
+        if (!tarjetaInput || !vencInput || !cvvInput) return;
+
+        this._recargaInputsBound = true;
+        tarjetaInput.addEventListener('input', () => {
+            const digits = tarjetaInput.value.replace(/\D/g, '').slice(0, 16);
+            tarjetaInput.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+        });
+        vencInput.addEventListener('input', () => {
+            const digits = vencInput.value.replace(/\D/g, '').slice(0, 4);
+            vencInput.value = digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+            if (!vencMsg) return;
+            if (digits.length === 0) {
+                vencMsg.textContent = 'Mes 01–12 y año vigente';
+                vencMsg.className = 'text-[10px] font-jakarta mt-1 text-slate-400';
+                return;
+            }
+            if (digits.length >= 2) {
+                const mes = parseInt(digits.slice(0, 2), 10);
+                if (mes < 1 || mes > 12) {
+                    vencMsg.textContent = '⚠️ Mes inválido (solo 01 a 12)';
+                    vencMsg.className = 'text-[10px] font-jakarta font-bold mt-1 text-rose-600';
+                    return;
+                }
+            }
+            if (digits.length === 4) {
+                const check = this.validarFechaVencimientoTarjeta(vencInput.value);
+                vencMsg.textContent = check.valida ? check.mensaje : `⚠️ ${check.mensaje}`;
+                vencMsg.className = check.valida
+                    ? 'text-[10px] font-jakarta font-bold mt-1 text-emerald-600'
+                    : 'text-[10px] font-jakarta font-bold mt-1 text-rose-600';
+            } else {
+                vencMsg.textContent = 'Completa MM/AA';
+                vencMsg.className = 'text-[10px] font-jakarta mt-1 text-slate-400';
+            }
+        });
+        cvvInput.addEventListener('input', () => {
+            cvvInput.value = cvvInput.value.replace(/\D/g, '').slice(0, 4);
+        });
+    },
+
+    async procesarRecargaSaldo() {
+        const user = AuthManager.getUser();
+        const numeroCuenta = document.getElementById('prof-banco-cuenta-raw')?.value || user?.numeroCuenta || this.currentAccount;
+        const montoRaw = document.getElementById('recarga-monto')?.value;
+        const cvv = (document.getElementById('recarga-cvv')?.value || '').replace(/\D/g, '');
+        const btn = document.getElementById('btn-confirmar-recarga');
+        const usandoTarjetaGuardada = this._tarjetaSeleccionadaId != null;
+
+        const monto = parseFloat(montoRaw);
+        if (!numeroCuenta) {
+            this.showToast('No se encontró tu número de cuenta bancaria.', 'error');
+            return;
+        }
+        if (isNaN(monto) || monto < 10 || monto > 50000) {
+            this.showToast('Ingresa un monto válido entre $10.00 y $50,000.00 MXN.', 'error');
+            document.getElementById('recarga-monto')?.focus();
+            return;
+        }
+
+        const payload = {
+            monto: Number(monto.toFixed(2)),
+            cvv,
+            correo: user?.correo || document.getElementById('prof-correo')?.value || null
+        };
+
+        if (usandoTarjetaGuardada) {
+            payload.tarjetaId = this._tarjetaSeleccionadaId;
+        } else {
+            const tarjeta = (document.getElementById('recarga-tarjeta')?.value || '').replace(/\D/g, '');
+            const titular = (document.getElementById('recarga-titular')?.value || '').trim();
+            const vencimiento = (document.getElementById('recarga-vencimiento')?.value || '').trim();
+            const alias = (document.getElementById('recarga-alias')?.value || '').trim();
+
+            if (!/^\d{16}$/.test(tarjeta)) {
+                this.showToast('El número de tarjeta debe contener exactamente 16 dígitos.', 'error');
+                document.getElementById('recarga-tarjeta')?.focus();
+                return;
+            }
+            if (titular.length < 3) {
+                this.showToast('Ingresa el nombre del titular de la tarjeta.', 'error');
+                return;
+            }
+            const validacionFecha = this.validarFechaVencimientoTarjeta(vencimiento);
+            if (!validacionFecha.valida) {
+                this.showToast(validacionFecha.mensaje, 'error');
+                document.getElementById('recarga-vencimiento')?.focus();
+                return;
+            }
+            payload.numeroTarjeta = tarjeta;
+            payload.nombreTitular = titular;
+            payload.fechaVencimiento = vencimiento;
+            if (alias) payload.alias = alias;
+        }
+
+        if (!/^\d{3,4}$/.test(cvv)) {
+            this.showToast('El CVV debe tener 3 o 4 dígitos numéricos.', 'error');
+            document.getElementById('recarga-cvv')?.focus();
+            return;
+        }
+
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = 'Procesando recarga...';
+        }
+        try {
+            const resp = await ApiService.recargarSaldo(numeroCuenta, payload);
+
+            const nuevoSaldo = Number(resp.nuevoSaldo != null ? resp.nuevoSaldo : monto);
+            if (user) {
+                user.saldo = nuevoSaldo;
+            }
+            const saldoEl = document.getElementById('prof-banco-saldo');
+            if (saldoEl) {
+                saldoEl.innerText = `$${nuevoSaldo.toFixed(2)} MXN`;
+            }
+
+            // Limpiar datos sensibles de tarjeta y refrescar lista de tarjetas guardadas
+            document.getElementById('recarga-monto').value = '';
+            document.getElementById('recarga-tarjeta').value = '';
+            document.getElementById('recarga-vencimiento').value = '';
+            document.getElementById('recarga-cvv').value = '';
+            if (document.getElementById('recarga-alias')) document.getElementById('recarga-alias').value = '';
+            await this.cargarTarjetasGuardadas();
+            this.toggleRecargaSaldoPanel(false);
+
+            this.showToast(
+                resp.mensaje || `¡Recarga exitosa! Nuevo saldo: $${nuevoSaldo.toFixed(2)} MXN.`,
+                'success'
+            );
+        } catch (err) {
+            this.showToast(err.message || 'No se pudo completar la recarga de saldo.', 'error');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = 'Confirmar Recarga ✦';
+            }
+        }
+    },
+
     async openProfileModal(fromPurchase = false) {
         const user = AuthManager.getUser();
         const modal = document.getElementById('modal-perfil');
@@ -2731,10 +3485,16 @@ const AppUI = {
 
         modal.classList.remove('hidden');
         this.switchProfileView('form');
+        this.toggleRecargaSaldoPanel(false);
+        this.bindRecargaInputs();
+        this._titularCuentaActual = '';
+        if (document.getElementById('recarga-titular')) {
+            document.getElementById('recarga-titular').value = '';
+        }
 
         // Valores por defecto basados en sesión
         const numCuentaDefault = user?.numeroCuenta || this.currentAccount || '4000123456789012';
-        const saldoDefault = user?.saldo != null ? user.saldo : 10000.00;
+        const saldoDefault = user?.saldo != null ? user.saldo : 0.00;
         
         document.getElementById('prof-banco-cuenta').innerText = numCuentaDefault.replace(/(\d{4})/g, '$1 ').trim();
         document.getElementById('prof-banco-cuenta-raw').value = numCuentaDefault;
@@ -2770,9 +3530,20 @@ const AppUI = {
                     document.getElementById('prof-ingreso').value = cliente.ingresoMensual != null ? cliente.ingresoMensual : '';
 
                     // 2. Identidad oficial y fiscal (KYC) - Protegidos por Ley
-                    const nombreComp = [cliente.nombre, cliente.segundoNombre, cliente.apellidoPaterno, cliente.apellidoMaterno].filter(Boolean).join(' ');
+                    const nombreComp = [cliente.nombre, cliente.segundoNombre, cliente.apellidoPaterno, cliente.apellidoMaterno]
+                        .filter(v => v && String(v).trim())
+                        .join(' ')
+                        .trim();
+                    this._titularCuentaActual = nombreComp || user.nombre || 'Titular Registrado';
                     if (document.getElementById('prof-nombre-completo')) {
-                        document.getElementById('prof-nombre-completo').value = nombreComp || user.nombre || 'Titular Registrado';
+                        document.getElementById('prof-nombre-completo').value = this._titularCuentaActual;
+                    }
+                    if (document.getElementById('recarga-titular')) {
+                        document.getElementById('recarga-titular').value = this._titularCuentaActual;
+                    }
+                    if (user) {
+                        user.saldo = Number(saldo);
+                        user.numeroCuenta = numCuenta;
                     }
                     if (document.getElementById('prof-correo')) {
                         document.getElementById('prof-correo').value = cliente.correoElectronico || user.correo || '';

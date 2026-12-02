@@ -62,16 +62,40 @@ class AuthServiceTest {
     }
 
     @Test
-    void loginExitosoGeneraTokenYSesionConCincoMinutos() {
+    void loginSolicitaCodigoYSoloCreaSesionTrasVerificarlo() {
         LoginRequest request = new LoginRequest();
         request.setCorreo("admin@banco.com");
         request.setPassword("Admin123!");
 
         when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
+        when(dobleAutenticacionService.enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), anyString(), eq("Inicio de sesión"))).thenReturn(true);
 
-        LoginResponse response = authService.login(request);
+        LoginResponse challenge = authService.login(request);
 
-        assertNotNull(response);
+        assertNotNull(challenge);
+        assertTrue(challenge.isRequiere2FA());
+        assertEquals("CORREO", challenge.getPaso2FA());
+        assertNull(challenge.getToken());
+        assertNull(challenge.getTotpSecret());
+        assertNull(challenge.getTotpQrUrl());
+        verify(sesionUsuarioRepository, org.mockito.Mockito.never()).save(any(SesionUsuario.class));
+
+        ArgumentCaptor<String> codigoCaptor = ArgumentCaptor.forClass(String.class);
+        verify(dobleAutenticacionService).enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), codigoCaptor.capture(), eq("Inicio de sesión"));
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(usuarioPrueba));
+
+        // Paso 1: Verificar código del correo -> solicita Paso 2 (Google Authenticator)
+        LoginResponse paso2 = authService.verificarLogin2FA(challenge.getChallengeToken(), codigoCaptor.getValue());
+        assertTrue(paso2.isRequiere2FA());
+        assertEquals("GOOGLE_AUTH", paso2.getPaso2FA());
+        assertNull(paso2.getToken());
+
+        // Paso 2: Verificar token dinámico de Google Authenticator -> crea sesión
+        String totpSecretUsuario = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(1L, "admin@banco.com");
+        String codigoTotp = com.proyecto.servicios.util.TotpUtil.generarCodigoActual(totpSecretUsuario);
+        LoginResponse response = authService.verificarLogin2FA(paso2.getChallengeToken(), codigoTotp);
         assertNotNull(response.getToken());
         assertEquals("admin@banco.com", response.getCorreo());
         assertEquals(5, response.getTiempoInactividadMinutos());
@@ -79,6 +103,84 @@ class AuthServiceTest {
         verify(sesionUsuarioRepository).save(any(SesionUsuario.class));
     }
 
+    @Test
+    void loginNoPermiteSaltarPasoDeCorreoConGoogleAuthenticator() {
+        LoginRequest request = new LoginRequest();
+        request.setCorreo("admin@banco.com");
+        request.setPassword("Admin123!");
+
+        when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
+        when(dobleAutenticacionService.enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), anyString(), eq("Inicio de sesión"))).thenReturn(true);
+
+        LoginResponse challenge = authService.login(request);
+        String totpSecretUsuario = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(1L, "admin@banco.com");
+        String codigoTotp = com.proyecto.servicios.util.TotpUtil.generarCodigoActual(totpSecretUsuario);
+
+        assertThrows(ErrorValidacionException.class,
+                () -> authService.verificarLogin2FA(challenge.getChallengeToken(), codigoTotp));
+    }
+
+    @Test
+    void loginNoCreaSesionSiElCorreoNoSeEnvio() {
+        LoginRequest request = new LoginRequest();
+        request.setCorreo("admin@banco.com");
+        request.setPassword("Admin123!");
+        when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
+        when(dobleAutenticacionService.enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), anyString(), eq("Inicio de sesión"))).thenReturn(false);
+
+        assertThrows(ErrorValidacionException.class, () -> authService.login(request));
+        verify(sesionUsuarioRepository, org.mockito.Mockito.never()).save(any(SesionUsuario.class));
+    }
+
+    @Test
+    void codigoIncorrectoAgotaDesafioSinCrearSesion() {
+        LoginRequest request = new LoginRequest();
+        request.setCorreo("admin@banco.com");
+        request.setPassword("Admin123!");
+        when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
+        when(dobleAutenticacionService.enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), anyString(), eq("Inicio de sesión"))).thenReturn(true);
+
+        LoginResponse challenge = authService.login(request);
+        ArgumentCaptor<String> codigoCaptor = ArgumentCaptor.forClass(String.class);
+        verify(dobleAutenticacionService).enviarCodigoAutenticacion(
+                eq("admin@banco.com"), eq("Administrador"), codigoCaptor.capture(), eq("Inicio de sesión"));
+        String codigoIncorrecto = "000000".equals(codigoCaptor.getValue()) ? "000001" : "000000";
+
+        for (int intento = 0; intento < 3; intento++) {
+            assertThrows(ErrorValidacionException.class,
+                    () -> authService.verificarLogin2FA(challenge.getChallengeToken(), codigoIncorrecto));
+        }
+        assertThrows(ErrorValidacionException.class,
+                () -> authService.verificarLogin2FA(challenge.getChallengeToken(), codigoIncorrecto));
+        verify(sesionUsuarioRepository, org.mockito.Mockito.never()).save(any(SesionUsuario.class));
+    }
+
+    @Test
+    void registroCreaCuentaSoloTrasVerificarCorreo() {
+        RegistroUsuarioRequest request = new RegistroUsuarioRequest();
+        request.setCorreo("nuevo@gmail.com");
+        request.setPassword("Pass123!");
+        request.setNombre("Nuevo Usuario");
+        when(usuarioRepository.existsByCorreoIgnoreCase("nuevo@gmail.com")).thenReturn(false);
+        when(dobleAutenticacionService.enviarCodigoAutenticacion(
+                eq("nuevo@gmail.com"), eq("Nuevo Usuario"), anyString(), eq("Verificación de correo"))).thenReturn(true);
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        java.util.Map<String, Object> challenge = authService.iniciarRegistro(request);
+        verify(usuarioRepository, org.mockito.Mockito.never()).save(any(Usuario.class));
+
+        ArgumentCaptor<String> codigoCaptor = ArgumentCaptor.forClass(String.class);
+        verify(dobleAutenticacionService).enviarCodigoAutenticacion(
+                eq("nuevo@gmail.com"), eq("Nuevo Usuario"), codigoCaptor.capture(), eq("Verificación de correo"));
+        Usuario usuario = authService.verificarRegistro((String) challenge.get("challengeToken"), codigoCaptor.getValue());
+
+        assertEquals("nuevo@gmail.com", usuario.getCorreo());
+        assertTrue(usuario.isActivo());
+        verify(usuarioRepository).save(usuario);
+    }
     @Test
     void loginFallaCuandoContrasenaOEmailSonDistintos() {
         LoginRequest request = new LoginRequest();
@@ -242,5 +344,30 @@ class AuthServiceTest {
         assertEquals(true, changeRes.get("exito"));
         assertEquals("NuevaPasswordSegura2026!", usuarioPrueba.getPassword());
         verify(usuarioRepository).save(usuarioPrueba);
+    }
+
+    @Test
+    void cambiarPasswordRecuperacionRechazaMismaContrasenaActual() {
+        com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest req =
+                new com.proyecto.servicios.model.auth.SolicitarRecuperacionPasswordRequest("admin@banco.com");
+        when(usuarioRepository.findByCorreoIgnoreCase("admin@banco.com")).thenReturn(Optional.of(usuarioPrueba));
+        when(dobleAutenticacionService.enviarCodigoRecuperacionPassword(
+                eq("admin@banco.com"), eq("Administrador"), anyString())).thenReturn(true);
+
+        authService.solicitarRecuperacionPassword(req);
+        ArgumentCaptor<String> codigoCaptor = ArgumentCaptor.forClass(String.class);
+        verify(dobleAutenticacionService).enviarCodigoRecuperacionPassword(
+                eq("admin@banco.com"), eq("Administrador"), codigoCaptor.capture());
+
+        com.proyecto.servicios.model.auth.Verificar2FARecuperacionResponse verifyRes =
+                authService.verificar2FARecuperacion(
+                        new com.proyecto.servicios.model.auth.Verificar2FARecuperacionRequest("admin@banco.com", codigoCaptor.getValue()));
+
+        com.proyecto.servicios.model.auth.CambiarPasswordRecuperacionRequest mismaPassReq =
+                new com.proyecto.servicios.model.auth.CambiarPasswordRecuperacionRequest("admin@banco.com", verifyRes.getTokenRecuperacion(), "Admin123!");
+
+        ErrorValidacionException ex = assertThrows(ErrorValidacionException.class,
+                () -> authService.cambiarPasswordRecuperacion(mismaPassReq));
+        assertTrue(ex.getMessage().contains("no puede ser igual a tu contraseña actual"));
     }
 }

@@ -19,6 +19,13 @@ public class LoginResponse {
     private LocalDateTime fechaExpiracion;
     private int tiempoInactividadMinutos;
     private String mensaje;
+    private boolean requiere2FA;
+    private String paso2FA;
+    private String challengeToken;
+    private String correoDestino;
+    private String totpSecret;
+    private String totpQrUrl;
+    private String totpUri;
 
     public LoginResponse() {
     }
@@ -64,6 +71,13 @@ public class LoginResponse {
         private LocalDateTime fechaExpiracion;
         private int tiempoInactividadMinutos;
         private String mensaje;
+        private boolean requiere2FA;
+        private String paso2FA;
+        private String challengeToken;
+        private String correoDestino;
+        private String totpSecret;
+        private String totpQrUrl;
+        private String totpUri;
 
         public LoginResponseBuilder token(String token) {
             this.token = token;
@@ -115,8 +129,51 @@ public class LoginResponse {
             return this;
         }
 
+        public LoginResponseBuilder requiere2FA(boolean requiere2FA) {
+            this.requiere2FA = requiere2FA;
+            return this;
+        }
+
+        public LoginResponseBuilder paso2FA(String paso2FA) {
+            this.paso2FA = paso2FA;
+            return this;
+        }
+
+        public LoginResponseBuilder challengeToken(String challengeToken) {
+            this.challengeToken = challengeToken;
+            return this;
+        }
+
+        public LoginResponseBuilder correoDestino(String correoDestino) {
+            this.correoDestino = correoDestino;
+            return this;
+        }
+
+        public LoginResponseBuilder totpSecret(String totpSecret) {
+            this.totpSecret = totpSecret;
+            return this;
+        }
+
+        public LoginResponseBuilder totpQrUrl(String totpQrUrl) {
+            this.totpQrUrl = totpQrUrl;
+            return this;
+        }
+
+        public LoginResponseBuilder totpUri(String totpUri) {
+            this.totpUri = totpUri;
+            return this;
+        }
+
         public LoginResponse build() {
-            return new LoginResponse(token, correo, nombre, clienteId, numeroCuenta, saldo, fechaInicio, fechaExpiracion, tiempoInactividadMinutos, mensaje);
+            LoginResponse response = new LoginResponse(token, correo, nombre, clienteId, numeroCuenta, saldo, fechaInicio, fechaExpiracion, tiempoInactividadMinutos, mensaje);
+            response.setRequiere2FA(requiere2FA);
+            response.setPaso2FA(paso2FA);
+            response.setChallengeToken(challengeToken);
+            response.setCorreoDestino(correoDestino);
+            response.setTotpSecret(totpSecret);
+            response.setTotpQrUrl(totpQrUrl);
+            response.setTotpUri(totpUri);
+            return response;
         }
     }
 

@@ -41,19 +41,18 @@ class AuthControllerTest {
     private AuthService authService;
 
     @Test
-    void loginRetorna200YTokenConCincoMinutosDeInactividad() throws Exception {
+    void loginRetornaChallengeSinCrearSesionAntesDelCodigo() throws Exception {
         LoginRequest req = new LoginRequest();
         req.setCorreo("admin@banco.com");
         req.setPassword("Admin123!");
 
         LoginResponse resp = LoginResponse.builder()
-                .token("token-jwt-12345")
                 .correo("admin@banco.com")
                 .nombre("Administrador")
-                .fechaInicio(LocalDateTime.now())
-                .fechaExpiracion(LocalDateTime.now().plusMinutes(5))
-                .tiempoInactividadMinutos(5)
-                .mensaje("Inicio de sesión exitoso. Su sesión se cerrará automáticamente tras 5 minutos de inactividad.")
+                .requiere2FA(true)
+                .challengeToken("challenge-token")
+                .correoDestino("ad***@banco.com")
+                .mensaje("Se envió un código de verificación.")
                 .build();
 
         when(authService.login(any(LoginRequest.class))).thenReturn(resp);
@@ -62,9 +61,27 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").value("token-jwt-12345"))
+                .andExpect(jsonPath("$.requiere2FA").value(true))
+                .andExpect(jsonPath("$.challengeToken").value("challenge-token"))
                 .andExpect(jsonPath("$.correo").value("admin@banco.com"))
-                .andExpect(jsonPath("$.tiempoInactividadMinutos").value(5));
+                .andExpect(jsonPath("$.correoDestino").value("ad***@banco.com"));
+    }
+
+    @Test
+    void verificarLogin2FARetornaSesionSoloTrasCodigoValido() throws Exception {
+        LoginResponse response = LoginResponse.builder()
+                .token("session-token")
+                .correo("admin@banco.com")
+                .nombre("Administrador")
+                .tiempoInactividadMinutos(5)
+                .build();
+        when(authService.verificarLogin2FA("challenge-token", "123456")).thenReturn(response);
+
+        mockMvc.perform(post("/auth/login/verificar-2fa")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"challengeToken\":\"challenge-token\",\"codigo\":\"123456\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("session-token"));
     }
 
     @Test

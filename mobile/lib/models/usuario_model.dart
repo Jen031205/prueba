@@ -19,6 +19,13 @@ class LoginResponse {
   final int? clienteId;
   final String? numeroCuenta;
   final double? saldo;
+  final bool requiere2FA;
+  final String? paso2FA;
+  final String? challengeToken;
+  final String? correoDestino;
+  final String? totpSecret;
+  final String? totpQrUrl;
+  final String? totpUri;
 
   LoginResponse({
     required this.token,
@@ -29,6 +36,13 @@ class LoginResponse {
     this.clienteId,
     this.numeroCuenta,
     this.saldo,
+    this.requiere2FA = false,
+    this.paso2FA,
+    this.challengeToken,
+    this.correoDestino,
+    this.totpSecret,
+    this.totpQrUrl,
+    this.totpUri,
   });
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
@@ -41,6 +55,13 @@ class LoginResponse {
       clienteId: json['clienteId'] != null ? (json['clienteId'] as num).toInt() : null,
       numeroCuenta: json['numeroCuenta'],
       saldo: json['saldo'] != null ? (json['saldo'] as num).toDouble() : null,
+      requiere2FA: json['requiere2FA'] == true,
+      paso2FA: json['paso2FA'],
+      challengeToken: json['challengeToken'],
+      correoDestino: json['correoDestino'],
+      totpSecret: json['totpSecret'],
+      totpQrUrl: json['totpQrUrl'],
+      totpUri: json['totpUri'],
     );
   }
 }

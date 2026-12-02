@@ -29,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,6 +47,8 @@ public class AuthService {
 
     public static final int TIEMPO_INACTIVIDAD_MINUTOS = 5;
     public static final int EXPIRACION_RECUPERACION_MINUTOS = 10;
+    private static final int EXPIRACION_CODIGO_MINUTOS = 10;
+    private static final int MAX_INTENTOS_CODIGO = 3;
 
     private final UsuarioRepository usuarioRepository;
     private final SesionUsuarioRepository sesionUsuarioRepository;
@@ -54,6 +59,8 @@ public class AuthService {
 
     private final Map<String, CodigoRecuperacionEntry> cacheRecuperacion = new ConcurrentHashMap<>();
     private final Map<String, TokenRecuperacionEntry> tokensRecuperacion = new ConcurrentHashMap<>();
+    private final Map<String, LoginChallengeEntry> desafiosLogin = new ConcurrentHashMap<>();
+    private final Map<String, RegistroChallengeEntry> desafiosRegistro = new ConcurrentHashMap<>();
     private static final SecureRandom RANDOM_AUTH = new SecureRandom();
 
     @lombok.Data
@@ -68,6 +75,14 @@ public class AuthService {
     private static class TokenRecuperacionEntry {
         private String token;
         private LocalDateTime expiracion;
+    }
+
+    private record LoginChallengeEntry(Long usuarioId, String codigoHash, String totpSecret,
+                                        String paso, LocalDateTime expiracion, int intentos) {
+    }
+
+    private record RegistroChallengeEntry(RegistroUsuarioRequest registro, String codigoHash,
+                                           LocalDateTime expiracion, int intentos) {
     }
 
     public AuthService(UsuarioRepository usuarioRepository,
@@ -98,7 +113,7 @@ public class AuthService {
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
-        String correo = request.getCorreo().trim();
+        String correo = request.getCorreo().trim().toLowerCase(Locale.ROOT);
         Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo)
                 .orElse(null);
 
@@ -112,6 +127,231 @@ public class AuthService {
             throw new ErrorValidacionException("Alerta: El usuario se encuentra inactivo.");
         }
 
+        if (dobleAutenticacionService == null) {
+            throw new ErrorValidacionException("El servicio de correo para la verificación de inicio de sesión no está configurado.");
+        }
+
+        String codigo = String.format("%06d", RANDOM_AUTH.nextInt(1_000_000));
+        String challengeToken = UUID.randomUUID().toString();
+        boolean enviado = dobleAutenticacionService.enviarCodigoAutenticacion(
+                usuario.getCorreo(), usuario.getNombre(), codigo, "Inicio de sesión");
+        if (!enviado) {
+            throw new ErrorValidacionException("No se pudo enviar el código de inicio de sesión. Verifica la configuración del correo e inténtalo nuevamente.");
+        }
+
+        String totpSecret = resolverTotpSecretUsuario(usuario, false);
+
+        desafiosLogin.entrySet().removeIf(entry ->
+                java.util.Objects.equals(usuario.getId(), entry.getValue().usuarioId()));
+        desafiosLogin.put(challengeToken, new LoginChallengeEntry(
+                usuario.getId(), hashCodigo(codigo), totpSecret, "CORREO", LocalDateTime.now().plusMinutes(EXPIRACION_CODIGO_MINUTOS), 0));
+
+        // Paso 1 de 2 (Correo): en el login NUNCA se expone el QR ni la clave secreta TOTP antes de verificar el correo.
+        return LoginResponse.builder()
+                .correo(usuario.getCorreo())
+                .nombre(usuario.getNombre())
+                .requiere2FA(true)
+                .paso2FA("CORREO")
+                .challengeToken(challengeToken)
+                .correoDestino(enmascararCorreo(usuario.getCorreo()))
+                .mensaje("Paso 1 de 2: Se envió un código de verificación a tu correo electrónico.")
+                .build();
+    }
+
+    @Transactional
+    public LoginResponse verificarLogin2FA(String challengeToken, String codigo) {
+        LoginChallengeEntry challenge = desafiosLogin.get(challengeToken);
+        if (challenge == null) {
+            throw new ErrorValidacionException("La verificación de inicio de sesión expiró o ya fue utilizada. Inicia sesión nuevamente.");
+        }
+        if (!challenge.expiracion().isAfter(LocalDateTime.now())) {
+            desafiosLogin.remove(challengeToken, challenge);
+            throw new ErrorValidacionException("El código de inicio de sesión expiró. Inicia sesión nuevamente para solicitar otro.");
+        }
+
+        // PASO 1: Validar código enviado al correo electrónico
+        if ("CORREO".equals(challenge.paso())) {
+            boolean codigoCorreoValido = validarCodigoChallenge(challenge.codigoHash(), codigo);
+            if (!codigoCorreoValido) {
+                int intentos = challenge.intentos() + 1;
+                if (intentos >= MAX_INTENTOS_CODIGO) {
+                    desafiosLogin.remove(challengeToken, challenge);
+                    throw new ErrorValidacionException("Se agotaron los intentos para verificar el código del correo. Inicia sesión nuevamente.");
+                }
+                desafiosLogin.replace(challengeToken, challenge,
+                        new LoginChallengeEntry(challenge.usuarioId(), challenge.codigoHash(), challenge.totpSecret(), "CORREO", challenge.expiracion(), intentos));
+                throw new ErrorValidacionException("El código enviado a tu correo es incorrecto.");
+            }
+            if (!desafiosLogin.remove(challengeToken, challenge)) {
+                throw new ErrorValidacionException("La verificación de inicio de sesión ya fue utilizada. Inicia sesión nuevamente.");
+            }
+
+            Usuario usuario = usuarioRepository.findById(challenge.usuarioId())
+                    .orElseThrow(() -> new ErrorValidacionException("El usuario ya no está disponible."));
+            if (!usuario.isActivo()) {
+                throw new ErrorValidacionException("Alerta: El usuario se encuentra inactivo.");
+            }
+
+            // Verificar si el usuario ya vinculó Google Authenticator anteriormente
+            boolean yaVinculado = false;
+            if (clienteRepository != null) {
+                Cliente cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(usuario.getCorreo()).orElse(null);
+                yaVinculado = cliente != null && cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank();
+            }
+
+            String nextToken = UUID.randomUUID().toString();
+            desafiosLogin.put(nextToken, new LoginChallengeEntry(
+                    usuario.getId(), challenge.codigoHash(), challenge.totpSecret(), "GOOGLE_AUTH",
+                    LocalDateTime.now().plusMinutes(EXPIRACION_CODIGO_MINUTOS), 0));
+
+            LoginResponse.LoginResponseBuilder builder = LoginResponse.builder()
+                    .correo(usuario.getCorreo())
+                    .nombre(usuario.getNombre())
+                    .requiere2FA(true)
+                    .paso2FA("GOOGLE_AUTH")
+                    .challengeToken(nextToken)
+                    .correoDestino(enmascararCorreo(usuario.getCorreo()));
+
+            // Si es una cuenta antigua que aún no había vinculado Google Authenticator,
+            // tras haber verificado su correo se muestra el QR una sola vez para vincularlo.
+            if (!yaVinculado && challenge.totpSecret() != null) {
+                String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", usuario.getCorreo(), challenge.totpSecret());
+                String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
+                builder.totpSecret(challenge.totpSecret())
+                        .totpUri(totpUri)
+                        .totpQrUrl(totpQrUrl)
+                        .mensaje("Paso 2 de 2: Correo verificado. Escanea el código QR en Google Authenticator e ingresa el token de 6 dígitos (este QR solo se muestra una vez).");
+            } else {
+                builder.mensaje("Paso 2 de 2: Correo verificado. Ingresa el token dinámico de 6 dígitos de tu app Google Authenticator.");
+            }
+            return builder.build();
+        }
+
+        // PASO 2: Validar token dinámico de Google Authenticator (TOTP)
+        boolean codigoTotpValido = challenge.totpSecret() != null
+                && codigo != null
+                && com.proyecto.servicios.util.TotpUtil.validarCodigo(challenge.totpSecret(), codigo.trim(), 1);
+        if (!codigoTotpValido) {
+            int intentos = challenge.intentos() + 1;
+            if (intentos >= MAX_INTENTOS_CODIGO) {
+                desafiosLogin.remove(challengeToken, challenge);
+                throw new ErrorValidacionException("Se agotaron los intentos para validar Google Authenticator. Inicia sesión nuevamente.");
+            }
+            desafiosLogin.replace(challengeToken, challenge,
+                    new LoginChallengeEntry(challenge.usuarioId(), challenge.codigoHash(), challenge.totpSecret(), "GOOGLE_AUTH", challenge.expiracion(), intentos));
+            throw new ErrorValidacionException("El token de Google Authenticator es incorrecto. Verifica el código actual de 6 dígitos en tu app.");
+        }
+        if (!desafiosLogin.remove(challengeToken, challenge)) {
+            throw new ErrorValidacionException("La verificación de inicio de sesión ya fue utilizada. Inicia sesión nuevamente.");
+        }
+
+        Usuario usuario = usuarioRepository.findById(challenge.usuarioId())
+                .orElseThrow(() -> new ErrorValidacionException("El usuario ya no está disponible."));
+        if (!usuario.isActivo()) {
+            throw new ErrorValidacionException("Alerta: El usuario se encuentra inactivo.");
+        }
+        // Marcar Google Authenticator como vinculado en BD para no volver a mostrar el QR
+        resolverTotpSecretUsuario(usuario, true);
+        return crearSesion(usuario);
+    }
+
+    @Transactional
+    public Map<String, Object> iniciarRegistro(RegistroUsuarioRequest request) {
+        if (request == null || request.getCorreo() == null || request.getCorreo().isBlank()) {
+            throw new ErrorValidacionException("El correo electrónico es obligatorio.");
+        }
+        String correo = request.getCorreo().trim().toLowerCase(Locale.ROOT);
+        if (!com.proyecto.servicios.util.EmailValidator.esDominioValido(correo)) {
+            throw new ErrorValidacionException("Alerta: " + com.proyecto.servicios.util.EmailValidator.obtenerMensajeError(correo));
+        }
+        if (correoEnUso(correo)) {
+            throw new ErrorValidacionException("Alerta: Ya existe un usuario registrado con el correo: " + correo + ". Por favor ingresa otro correo o inicia sesión.");
+        }
+        if (clienteRepository != null && request.getCurp() != null && !request.getCurp().isBlank()) {
+            String curpNorm = request.getCurp().trim().toUpperCase(Locale.ROOT);
+            if (clienteRepository.existsByCurp(curpNorm)) {
+                throw new ErrorValidacionException("Alerta: Ya existe un cliente registrado con la CURP: " + curpNorm);
+            }
+            if (request.getRfc() != null && !request.getRfc().isBlank()) {
+                String rfcNorm = request.getRfc().trim().toUpperCase(Locale.ROOT);
+                if (clienteRepository.existsByRfc(rfcNorm)) {
+                    throw new ErrorValidacionException("Alerta: Ya existe un cliente registrado con el RFC: " + rfcNorm);
+                }
+            }
+        }
+        if (dobleAutenticacionService == null) {
+            throw new ErrorValidacionException("El servicio de correo para verificar el registro no está configurado.");
+        }
+
+        request.setCorreo(correo);
+        String codigo = String.format("%06d", RANDOM_AUTH.nextInt(1_000_000));
+        String challengeToken = UUID.randomUUID().toString();
+        boolean enviado = dobleAutenticacionService.enviarCodigoAutenticacion(
+                correo, request.getNombre(), codigo, "Verificación de correo");
+        if (!enviado) {
+            throw new ErrorValidacionException("No se pudo enviar el código de verificación. Verifica la configuración del correo e inténtalo nuevamente.");
+        }
+
+        desafiosRegistro.entrySet().removeIf(entry ->
+                correo.equalsIgnoreCase(entry.getValue().registro().getCorreo()));
+        desafiosRegistro.put(challengeToken, new RegistroChallengeEntry(
+                request, hashCodigo(codigo), LocalDateTime.now().plusMinutes(EXPIRACION_CODIGO_MINUTOS), 0));
+
+        return Map.of(
+                "requiereVerificacion", true,
+                "challengeToken", challengeToken,
+                "correoDestino", enmascararCorreo(correo),
+                "expiraEnMinutos", EXPIRACION_CODIGO_MINUTOS,
+                "mensaje", "Se envió un código a tu correo. Verifícalo para activar tu cuenta."
+        );
+    }
+
+    @Transactional
+    public Usuario verificarRegistro(String challengeToken, String codigo) {
+        RegistroChallengeEntry challenge = desafiosRegistro.get(challengeToken);
+        if (challenge == null) {
+            throw new ErrorValidacionException("La verificación del registro expiró o ya fue utilizada. Regístrate nuevamente.");
+        }
+        if (!challenge.expiracion().isAfter(LocalDateTime.now())) {
+            desafiosRegistro.remove(challengeToken, challenge);
+            throw new ErrorValidacionException("El código de verificación expiró. Regístrate nuevamente para solicitar otro.");
+        }
+        if (!validarCodigoChallenge(challenge.codigoHash(), codigo)) {
+            int intentos = challenge.intentos() + 1;
+            if (intentos >= MAX_INTENTOS_CODIGO) {
+                desafiosRegistro.remove(challengeToken, challenge);
+                throw new ErrorValidacionException("Se agotaron los intentos para verificar el correo. Regístrate nuevamente para solicitar otro código.");
+            }
+            desafiosRegistro.replace(challengeToken, challenge,
+                    new RegistroChallengeEntry(challenge.registro(), challenge.codigoHash(), challenge.expiracion(), intentos));
+            throw new ErrorValidacionException("El código de verificación es incorrecto.");
+        }
+        if (!desafiosRegistro.remove(challengeToken, challenge)) {
+            throw new ErrorValidacionException("La verificación del registro ya fue utilizada.");
+        }
+        return registrar(challenge.registro());
+    }
+
+    /**
+     * Genera/obtiene los datos de enrolamiento único de Google Authenticator
+     * inmediatamente después de verificar el correo en el registro.
+     */
+    @Transactional
+    public Map<String, String> obtenerDatosEnrolamientoTotp(Usuario usuario) {
+        if (usuario == null) {
+            return Map.of();
+        }
+        String totpSecret = resolverTotpSecretUsuario(usuario, true);
+        String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", usuario.getCorreo(), totpSecret);
+        String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
+        return Map.of(
+                "totpSecret", totpSecret,
+                "totpUri", totpUri,
+                "totpQrUrl", totpQrUrl
+        );
+    }
+
+    private LoginResponse crearSesion(Usuario usuario) {
         sesionUsuarioRepository.desactivarSesionesPrevias(usuario.getId());
 
         LocalDateTime ahora = LocalDateTime.now();
@@ -167,6 +407,52 @@ public class AuthService {
                 .tiempoInactividadMinutos(TIEMPO_INACTIVIDAD_MINUTOS)
                 .mensaje("Inicio de sesión exitoso. Su sesión se cerrará automáticamente tras 5 minutos de inactividad.")
                 .build();
+    }
+
+    private boolean validarCodigoChallenge(String hashEsperado, String codigo) {
+        if (codigo == null || !codigo.matches("^\\d{6}$")) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                hashEsperado.getBytes(StandardCharsets.US_ASCII),
+                hashCodigo(codigo).getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private String hashCodigo(String codigo) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(codigo.getBytes(StandardCharsets.UTF_8));
+            return java.util.Base64.getEncoder().encodeToString(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no está disponible", e);
+        }
+    }
+
+    private String resolverTotpSecretUsuario(Usuario usuario, boolean persistirEnCliente) {
+        String correo = usuario.getCorreo().trim().toLowerCase(Locale.ROOT);
+        String totpSecret = null;
+        if (clienteRepository != null) {
+            Cliente cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
+            if (cliente != null) {
+                if (cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank()) {
+                    return cliente.getTotpSecret().trim();
+                }
+                totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(cliente.getId(), correo);
+                if (persistirEnCliente) {
+                    cliente.setTotpSecret(totpSecret);
+                    clienteRepository.save(cliente);
+                }
+                return totpSecret;
+            }
+        }
+        return com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(usuario.getId(), correo);
+    }
+
+    private String enmascararCorreo(String correo) {
+        int atIndex = correo.indexOf('@');
+        if (atIndex <= 0) {
+            return "***";
+        }
+        return correo.substring(0, Math.min(2, atIndex)) + "***" + correo.substring(atIndex);
     }
 
     @Transactional
@@ -243,7 +529,7 @@ public class AuthService {
                 Cuenta c = new Cuenta();
                 c.setCliente(guardado);
                 c.setNumeroCuenta(numCuenta);
-                c.setSaldo(new BigDecimal("10000.00"));
+                c.setSaldo(new BigDecimal("0.00"));
                 c.setEstatus("ACTIVA");
                 c.setFechaCreacion(LocalDateTime.now());
                 cuentaRepository.save(c);
@@ -418,7 +704,7 @@ public class AuthService {
             Cuenta c = new Cuenta();
             c.setCliente(guardado);
             c.setNumeroCuenta(numCuenta);
-            c.setSaldo(new BigDecimal("10000.00"));
+            c.setSaldo(new BigDecimal("0.00"));
             c.setEstatus("ACTIVA");
             c.setFechaCreacion(LocalDateTime.now());
             cuentaRepository.save(c);
@@ -429,7 +715,10 @@ public class AuthService {
     @Scheduled(fixedRate = 30000)
     @Transactional
     public void limpiarSesionesInactivasEnBd() {
-        int cerradas = sesionUsuarioRepository.cerrarSesionesExpiradas(LocalDateTime.now());
+        LocalDateTime ahora = LocalDateTime.now();
+        int cerradas = sesionUsuarioRepository.cerrarSesionesExpiradas(ahora);
+        desafiosLogin.entrySet().removeIf(entry -> !entry.getValue().expiracion().isAfter(ahora));
+        desafiosRegistro.entrySet().removeIf(entry -> !entry.getValue().expiracion().isAfter(ahora));
         if (cerradas > 0) {
             log.info("Temporizador de inactividad: {} sesiones fueron cerradas automáticamente en la base de datos por superar 5 minutos.", cerradas);
         }
@@ -455,22 +744,7 @@ public class AuthService {
         }
 
         // Obtener o derivar clave secreta TOTP para Google Authenticator
-        String totpSecret = null;
-        if (clienteRepository != null) {
-            Cliente cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
-            if (cliente != null) {
-                if (cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank()) {
-                    totpSecret = cliente.getTotpSecret().trim();
-                } else {
-                    totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(cliente.getId(), correo);
-                    cliente.setTotpSecret(totpSecret);
-                    clienteRepository.save(cliente);
-                }
-            }
-        }
-        if (totpSecret == null || totpSecret.isBlank()) {
-            totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(usuario.getId(), correo);
-        }
+        String totpSecret = resolverTotpSecretUsuario(usuario, true);
 
         String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", usuario.getCorreo(), totpSecret);
         String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
@@ -520,16 +794,7 @@ public class AuthService {
             throw new ErrorValidacionException("Alerta: No se encontró ningún usuario con el correo: " + correo);
         }
 
-        String totpSecret = null;
-        if (clienteRepository != null) {
-            Cliente cliente = clienteRepository.findByCorreoElectronicoIgnoreCase(correo).orElse(null);
-            if (cliente != null && cliente.getTotpSecret() != null && !cliente.getTotpSecret().isBlank()) {
-                totpSecret = cliente.getTotpSecret().trim();
-            }
-        }
-        if (totpSecret == null || totpSecret.isBlank()) {
-            totpSecret = com.proyecto.servicios.util.TotpUtil.generarClaveDeterminista(usuario.getId(), correo);
-        }
+        String totpSecret = resolverTotpSecretUsuario(usuario, false);
 
         boolean esValidoTotp = com.proyecto.servicios.util.TotpUtil.validarCodigo(totpSecret, codigo, 1);
 
@@ -585,7 +850,12 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByCorreoIgnoreCase(correo)
                 .orElseThrow(() -> new ErrorValidacionException("Alerta: No se encontró ningún usuario con el correo: " + correo));
 
-        usuario.setPassword(request.getNuevaPassword().trim());
+        String nuevaPassword = request.getNuevaPassword().trim();
+        if (usuario.getPassword() != null && usuario.getPassword().equals(nuevaPassword)) {
+            throw new ErrorValidacionException("Alerta: La nueva contraseña no puede ser igual a tu contraseña actual. Por favor ingresa una contraseña diferente.");
+        }
+
+        usuario.setPassword(nuevaPassword);
         usuarioRepository.save(usuario);
 
         tokensRecuperacion.remove(correo);

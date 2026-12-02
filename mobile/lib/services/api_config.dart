@@ -4,14 +4,14 @@ class ApiConfig {
   static const String _configuredBaseUrl =
       String.fromEnvironment('GESTOPAGO_BACKEND_URL');
 
-  // En un teléfono físico (APK) se usa el backend publicado en Render.
-  // Para el emulador o local, se puede cambiar desde el engrane del login.
+  // Para pruebas locales en emulador Android se usa 10.0.2.2:8080.
+  // Se puede cambiar al instante desde el engrane del login (Localhost, IP local o Render).
   static String _baseUrl = _configuredBaseUrl.isNotEmpty
       ? _configuredBaseUrl
       : (kIsWeb
           ? 'http://localhost:8080'
           : (defaultTargetPlatform == TargetPlatform.android
-              ? 'https://prueba-d9bn.onrender.com'
+              ? 'http://10.0.2.2:8080'
               : 'http://localhost:8080'));
 
   static String get baseUrl => _baseUrl;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/api_config.dart';
 import '../services/auth_service.dart';
 import 'home_screen.dart';
@@ -120,7 +121,20 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
     setState(() => _isLoadingLogin = true);
     try {
-      final response = await _authService.login(email, pass);
+      var response = await _authService.login(email, pass);
+      while (response.requiere2FA) {
+        final esGoogle = response.paso2FA == 'GOOGLE_AUTH';
+        final codigo = await _pedirCodigo(
+          titulo: esGoogle ? 'Paso 2 de 2: Google Authenticator' : 'Paso 1 de 2: Verifica tu correo',
+          correo: response.correoDestino ?? email,
+          totpSecret: esGoogle ? response.totpSecret : null,
+        );
+        if (codigo == null) return;
+        response = await _authService.verificarLogin2FA(
+          response.challengeToken!,
+          codigo,
+        );
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -188,11 +202,28 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
     setState(() => _isLoadingRegister = true);
     try {
-      await _authService.registro(nombre, email, pass);
+      final challenge = await _authService.registro(nombre, email, pass);
+      if (!mounted) return;
+      final codigo = await _pedirCodigo(
+        titulo: 'Verifica tu correo para activar la cuenta',
+        correo: challenge['correoDestino'] ?? email,
+      );
+      if (codigo == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('La cuenta no se activó. Vuelve a registrarte para solicitar otro código.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+      await _authService.verificarRegistro(challenge['challengeToken'], codigo);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Usuario registrado con éxito. Ahora puedes iniciar sesión.'),
+          content: Text('Correo verificado. Usuario registrado con éxito; ahora puedes iniciar sesión.'),
           backgroundColor: Colors.green,
         ),
       );
@@ -210,6 +241,75 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     } finally {
       if (mounted) setState(() => _isLoadingRegister = false);
     }
+  }
+
+  Future<String?> _pedirCodigo({
+    required String titulo,
+    required String correo,
+    String? totpSecret,
+  }) async {
+    final controller = TextEditingController();
+    final codigo = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text(titulo),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ingresa el código enviado a $correo${totpSecret != null && totpSecret.isNotEmpty ? ' o tu código de Google Authenticator' : ''}.',
+            ),
+            if (totpSecret != null && totpSecret.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.deepPurple[50],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(
+                  'Clave TOTP: $totpSecret',
+                  style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Código de verificación',
+                hintText: '123456',
+                counterText: '',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (controller.text.length == 6) {
+                Navigator.pop(context, controller.text);
+              }
+            },
+            child: const Text('Verificar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return codigo;
   }
 
   @override

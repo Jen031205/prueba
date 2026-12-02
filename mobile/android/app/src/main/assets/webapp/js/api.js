@@ -5,22 +5,33 @@
 
 const ApiConfig = {
     DEFAULT_RENDER_URL: 'https://prueba-d9bn.onrender.com',
-    // URL base configurable (por defecto Render en producción o localhost en desarrollo local)
+    DEFAULT_ANDROID_LOCAL_URL: 'http://10.0.2.2:8080',
+    DEFAULT_WEB_LOCAL_URL: 'http://localhost:8080',
+    // URL base configurable (local por defecto en pruebas locales / APK, o Render en producción)
     getBaseUrl() {
+        const protocol = (typeof window !== 'undefined' && window.location && window.location.protocol)
+            ? window.location.protocol
+            : '';
         const host = (typeof window !== 'undefined' && window.location && window.location.hostname)
             ? window.location.hostname
             : '';
         const isLocalHost = host === 'localhost' || host === '127.0.0.1';
+        const isFileProtocol = protocol === 'file:';
         const saved = localStorage.getItem('gestopago_api_url');
 
-        // Si estamos en producción (ej. Render HTTPS) y había quedado guardada una URL local en localStorage,
-        // la ignoramos y limpiamos para evitar "Failed to fetch" por Mixed Content / localhost inaccesible.
-        if (!isLocalHost && saved && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)/i.test(saved)) {
+        // Solo limpiar URLs locales si estamos desplegados sobre HTTPS (evita Mixed Content en producción).
+        if (protocol === 'https:' && !isLocalHost && saved && /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)/i.test(saved)) {
             try { localStorage.removeItem('gestopago_api_url'); } catch (_) {}
             return this.DEFAULT_RENDER_URL;
         }
         if (saved && saved.trim()) {
             return saved.trim().replace(/\/+$/, '');
+        }
+        if (isLocalHost) {
+            return this.DEFAULT_WEB_LOCAL_URL;
+        }
+        if (isFileProtocol) {
+            return this.DEFAULT_ANDROID_LOCAL_URL;
         }
         return this.DEFAULT_RENDER_URL;
     },
@@ -78,7 +89,7 @@ const ApiService = {
             // Si es un fallo de red / CORS / servidor en arranque (Render cold start), dar un mensaje claro
             if (err && (err.name === 'TypeError' || /Failed to fetch|NetworkError|Load failed/i.test(err.message || ''))) {
                 const netErr = new Error(
-                    `No se pudo conectar con el servidor (${baseUrl}). Si acabas de abrir la app en Render, espera ~30 segundos a que despierte el backend e intenta de nuevo.`
+                    `No se pudo conectar con el servidor (${baseUrl}). Verifica que el backend esté encendido o ajusta la URL en ⚙ Cambiar servidor.`
                 );
                 netErr.cause = err;
                 throw netErr;
@@ -95,6 +106,13 @@ const ApiService = {
         });
     },
 
+    async verificarLogin2FA(challengeToken, codigo) {
+        return this.request('/auth/login/verificar-2fa', {
+            method: 'POST',
+            body: JSON.stringify({ challengeToken, codigo })
+        });
+    },
+
     async registro(datosOrNombre, correo, password) {
         const payload = (typeof datosOrNombre === 'object')
             ? datosOrNombre
@@ -102,6 +120,13 @@ const ApiService = {
         return this.request('/auth/registro', {
             method: 'POST',
             body: JSON.stringify(payload)
+        });
+    },
+
+    async verificarRegistro(challengeToken, codigo) {
+        return this.request('/auth/registro/verificar', {
+            method: 'POST',
+            body: JSON.stringify({ challengeToken, codigo })
         });
     },
 
@@ -257,6 +282,33 @@ const ApiService = {
                 tokenRecuperacion: tokenRecuperacion ? tokenRecuperacion.trim() : '',
                 nuevaPassword: nuevaPassword ? nuevaPassword.trim() : ''
             })
+        });
+    },
+
+    // 7. RECARGA DE SALDO Y TARJETAS GUARDADAS
+    async recargarSaldo(numeroCuenta, payload) {
+        return this.request(`/cuentas/${encodeURIComponent(numeroCuenta)}/recargar`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    async listarTarjetas(numeroCuenta) {
+        return this.request(`/cuentas/${encodeURIComponent(numeroCuenta)}/tarjetas`, {
+            method: 'GET'
+        });
+    },
+
+    async guardarTarjeta(numeroCuenta, payload) {
+        return this.request(`/cuentas/${encodeURIComponent(numeroCuenta)}/tarjetas`, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    },
+
+    async eliminarTarjeta(numeroCuenta, tarjetaId) {
+        return this.request(`/cuentas/${encodeURIComponent(numeroCuenta)}/tarjetas/${encodeURIComponent(tarjetaId)}`, {
+            method: 'DELETE'
         });
     }
 };

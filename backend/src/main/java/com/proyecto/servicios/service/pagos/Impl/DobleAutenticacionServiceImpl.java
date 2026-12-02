@@ -121,26 +121,24 @@ public class DobleAutenticacionServiceImpl implements DobleAutenticacionService 
 
         cacheCodigos.put(cliente.getId(), new Codigo2FAEntry(codigo, expiraEn, 0));
         String correoDestinoReal = resolverDestinatario(cliente, null);
-        log.info("================================================================================");
-        log.info(">>> [SEGURIDAD 2FA] CÓDIGO GENERADO PARA {} (ID {}, Real: {}): {} (Vigencia: {} min) <<<",
-                cliente.getCorreoElectronico(), cliente.getId(), correoDestinoReal, codigo, EXPIRACION_MINUTOS);
-        log.info("================================================================================");
+        if (!enviarCodigoAutenticacion(correoDestinoReal, cliente.getNombre(), codigo, "Autorización de compra")) {
+            cacheCodigos.remove(cliente.getId());
+            throw new ErrorValidacionException("No se pudo enviar el código de seguridad. Verifica la configuración del correo e inténtalo nuevamente.");
+        }
 
-        enviarCorreo(correoDestinoReal, cliente.getNombre(), codigo);
-
-        String totpSecret = obtenerClaveTotpParaCliente(cliente.getId());
-        String totpUri = com.proyecto.servicios.util.TotpUtil.generarOtpAuthUri("BancoIntegrador", cliente.getCorreoElectronico(), totpSecret);
-        String totpQrUrl = com.proyecto.servicios.util.TotpUtil.generarQrUrl(totpUri);
+        // Asegurar que la clave TOTP exista en BD para validar tokens de Google Authenticator,
+        // pero NO exponer el secreto ni el QR en la respuesta de solicitud de compra.
+        obtenerClaveTotpParaCliente(cliente.getId());
 
         return Solicitar2FAResponse.builder()
                 .estado(true)
-                .mensaje("Código de doble autenticación generado y enviado al correo electrónico. También puedes usar tu app Google Authenticator.")
+                .mensaje("Código de doble autenticación generado y enviado al correo electrónico. También puedes usar el token de 6 dígitos de tu app Google Authenticator.")
                 .correoDestino(enmascararCorreo(correoDestinoReal != null ? correoDestinoReal : cliente.getCorreoElectronico()))
                 .expiraEnMinutos(EXPIRACION_MINUTOS)
                 .codigoDemo(null)
-                .totpSecret(totpSecret)
-                .totpQrUrl(totpQrUrl)
-                .totpUri(totpUri)
+                .totpSecret(null)
+                .totpQrUrl(null)
+                .totpUri(null)
                 .build();
     }
 
@@ -389,35 +387,34 @@ public class DobleAutenticacionServiceImpl implements DobleAutenticacionService 
         return (numeroCuenta != null && !numeroCuenta.isBlank()) ? numeroCuenta : "N/A";
     }
 
-    private void enviarCorreo(String destinatario, String nombre, String codigo) {
-        String destinoFinal = resolverDestinatario(null, destinatario);
-        if (destinoFinal == null || destinoFinal.isBlank()) {
-            log.warn("El cliente no tiene un correo electrónico configurado para recibir 2FA");
-            return;
+    @Override
+    public boolean enviarCodigoAutenticacion(String correo, String nombre, String codigo, String proposito) {
+        String destinatario = resolverDestinatario(null, correo);
+        if (destinatario == null || destinatario.isBlank()) {
+            log.warn("No se encontró correo válido para enviar el código de autenticación");
+            return false;
         }
 
-        String asunto = "Código de Seguridad para Autorización de Compra: " + codigo;
-
+        String nombreUsuario = (nombre != null && !nombre.isBlank()) ? nombre : DEFAULT_CLIENTE;
+        String asunto = "Código de seguridad - " + proposito;
         String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;'>"
-                + "<h2 style='color: #1e3a8a; margin-top: 0;'>Autorización de Compra</h2>"
-                + "<p style='font-size: 15px; color: #334155;'>" + SALUDO_HOLA + "<strong>"
-                + (nombre != null ? nombre : DEFAULT_CLIENTE) + "</strong>,</p>"
-                + "<p style='font-size: 15px; color: #334155;'>Has solicitado realizar una compra con tu cuenta bancaria. Para completar la transacción, ingresa el siguiente código de verificación de doble autenticación:</p>"
-                + "<div style='text-align: center; margin: 28px 0;'>"
-                + "  <span style='display: inline-block; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1e3a8a; background-color: #f1f5f9; padding: 14px 28px; border-radius: 8px; border: 1px dashed #cbd5e1;'>"
-                + codigo + "</span>"
-                + DIV_CIERRE
-                + "<p style='font-size: 14px; color: #64748b;'>Este código es confidencial y tiene una vigencia de <strong>"
-                + EXPIRACION_MINUTOS + " minutos</strong>.</p>"
-                + "<p style='font-size: 13px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 16px; margin-bottom: 0;'>Si tú no solicitaste este movimiento, por favor comunícate de inmediato con atención a clientes.</p>"
+                + "<h2 style='color: #1e3a8a; margin-top: 0;'>" + proposito + "</h2>"
+                + "<p>" + SALUDO_HOLA + "<strong>" + nombreUsuario + "</strong>,</p>"
+                + "<p>Tu código de seguridad es:</p>"
+                + "<div style='text-align: center; margin: 28px 0;'><span style='display: inline-block; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1e3a8a; background-color: #f1f5f9; padding: 14px 28px; border-radius: 8px; border: 1px dashed #cbd5e1;'>"
+                + codigo + "</span></div>"
+                + "<p>El código vence en " + EXPIRACION_MINUTOS + " minutos. Si no solicitaste esta acción, ignora este mensaje.</p>"
                 + DIV_CIERRE;
+        String textoPlano = SALUDO_HOLA + nombreUsuario + ",\n\n"
+                + "Tu código de seguridad para " + proposito + " es: " + codigo + "\n"
+                + "Vence en " + EXPIRACION_MINUTOS + " minutos.\n"
+                + "Si no solicitaste esta acción, ignora este mensaje.\n";
 
-        String textoPlano = SALUDO_HOLA + (nombre != null ? nombre : DEFAULT_CLIENTE) + ",\n\n"
-                + "Tu código de verificación para confirmar tu compra es: " + codigo + "\n\n"
-                + "Este código es válido por " + EXPIRACION_MINUTOS + " minutos.\n"
-                + "Si no solicitaste este código, comunícate con atención al cliente.\n";
-
-        despacharCorreo(destinatario, nombre, asunto, htmlContent, textoPlano);
+        boolean enviado = despacharCorreo(destinatario, nombreUsuario, asunto, htmlContent, textoPlano);
+        if (enviado) {
+            log.info("Código de autenticación enviado a {} para {}", enmascararCorreo(destinatario), proposito);
+        }
+        return enviado;
     }
 
     @Override
@@ -429,7 +426,7 @@ public class DobleAutenticacionServiceImpl implements DobleAutenticacionService 
         }
 
         String nombreUsuario = (nombre != null && !nombre.isBlank()) ? nombre : "Usuario";
-        String asunto = "Recuperación de Contraseña - Código 2FA: " + codigo;
+        String asunto = "Recuperación de Contraseña - Código 2FA";
 
         String htmlContent = "<div style='font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;'>"
                 + "<div style='text-align: center; margin-bottom: 20px;'>"
@@ -456,6 +453,64 @@ public class DobleAutenticacionServiceImpl implements DobleAutenticacionService 
         boolean enviado = despacharCorreo(destinatario, nombreUsuario, asunto, htmlContent, textoPlano);
         if (enviado) {
             log.info("Código de recuperación de contraseña enviado exitosamente a {}", destinatario);
+        }
+        return enviado;
+    }
+
+    @Override
+    public boolean enviarConfirmacionRecargaSaldo(Cliente cliente, String correoAlternativo, String folioRecarga,
+                                                  BigDecimal montoRecargado, String ultimos4Tarjeta,
+                                                  String numeroCuenta, BigDecimal nuevoSaldo) {
+        String destinatario = resolverDestinatario(cliente, correoAlternativo);
+        if (destinatario == null) {
+            log.warn("No se encontró correo electrónico válido para enviar la confirmación de recarga de saldo");
+            return false;
+        }
+
+        String nombre = (cliente != null && cliente.getNombre() != null && !cliente.getNombre().isBlank())
+                ? cliente.getNombre()
+                : DEFAULT_CLIENTE;
+        String fechaHora = LocalDateTime.now(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        String cuentaEnmascarada = enmascararCuenta(numeroCuenta);
+        String tarjetaEnmascarada = "**** **** **** " + (ultimos4Tarjeta != null ? ultimos4Tarjeta : "****");
+        String montoTexto = montoRecargado != null ? String.format(java.util.Locale.US, "%.2f", montoRecargado) : "0.00";
+        String saldoTexto = nuevoSaldo != null ? String.format(java.util.Locale.US, "%.2f", nuevoSaldo) : "0.00";
+
+        String asunto = "Confirmación de Recarga de Saldo - GestoPago ($" + montoTexto + " MXN)";
+
+        StringBuilder sb = new StringBuilder(1600);
+        sb.append("<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;'>");
+        sb.append("<div style='text-align: center; margin-bottom: 24px;'>");
+        sb.append("  <div style='background-color: #ecfdf5; color: #059669; font-size: 20px; font-weight: bold; padding: 14px 24px; border-radius: 8px; display: inline-block;'>");
+        sb.append("    &#10003; &#161;Recarga de Saldo Exitosa!");
+        sb.append("  ").append(DIV_CIERRE);
+        sb.append(DIV_CIERRE);
+        sb.append("<p style='font-size: 15px; color: #334155;'>").append(SALUDO_HOLA).append("<strong>").append(nombre).append("</strong>,</p>");
+        sb.append("<p style='font-size: 15px; color: #334155;'>Te confirmamos que tu recarga de saldo con tarjeta en <strong>GestoPago</strong> se ha acreditado correctamente a tu cuenta digital:</p>");
+        sb.append("<table style='width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 14px; color: #334155;'>");
+        sb.append("  <tr style='border-bottom: 1px solid #f1f5f9;'><td style='padding: 10px 0; color: #64748b;'>Folio de Recarga:</td><td style='padding: 10px 0; font-weight: bold; font-family: monospace; text-align: right;'>").append(folioRecarga).append(TR_TD_CIERRE);
+        sb.append("  <tr style='border-bottom: 1px solid #f1f5f9;'><td style='padding: 10px 0; color: #64748b;'>Tarjeta Utilizada:</td><td style='padding: 10px 0; font-weight: bold; font-family: monospace; text-align: right;'>").append(tarjetaEnmascarada).append(TR_TD_CIERRE);
+        sb.append("  <tr style='border-bottom: 1px solid #f1f5f9;'><td style='padding: 10px 0; color: #64748b;'>Cuenta Acreditada:</td><td style='padding: 10px 0; font-weight: bold; font-family: monospace; text-align: right;'>").append(cuentaEnmascarada).append(TR_TD_CIERRE);
+        sb.append("  <tr style='border-bottom: 2px solid #059669;'><td style='padding: 12px 0; font-size: 16px; color: #0f172a; font-weight: bold;'>Monto Recargado:</td><td style='padding: 12px 0; font-size: 18px; font-weight: bold; color: #059669; text-align: right;'>+$").append(montoTexto).append(" MXN").append(TR_TD_CIERRE);
+        sb.append("  <tr style='border-bottom: 1px solid #f1f5f9;'><td style='padding: 10px 0; color: #64748b;'>Nuevo Saldo Disponible:</td><td style='padding: 10px 0; font-weight: bold; color: #6d28d9; text-align: right;'>$").append(saldoTexto).append(" MXN").append(TR_TD_CIERRE);
+        sb.append("  <tr style='border-bottom: 1px solid #f1f5f9;'><td style='padding: 10px 0; color: #64748b;'>Fecha y Hora:</td><td style='padding: 10px 0; font-weight: bold; text-align: right;'>").append(fechaHora).append(TR_TD_CIERRE);
+        sb.append("</table>");
+        sb.append("<p style='font-size: 13px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 16px; margin-bottom: 0;'>Si no reconoces esta operaci&#243;n, por favor cont&#225;ctanos de inmediato. Gracias por usar GestoPago.</p>");
+        sb.append(DIV_CIERRE);
+
+        String textoPlano = SALUDO_HOLA + nombre + ",\n\n"
+                + "¡Tu recarga de saldo en GestoPago ha sido acreditada exitosamente!\n"
+                + "Folio: " + folioRecarga + "\n"
+                + "Tarjeta: " + tarjetaEnmascarada + "\n"
+                + "Cuenta: " + cuentaEnmascarada + "\n"
+                + "Monto Recargado: +$" + montoTexto + " MXN\n"
+                + "Nuevo Saldo Disponible: $" + saldoTexto + " MXN\n"
+                + "Fecha y Hora: " + fechaHora + "\n";
+
+        boolean enviado = despacharCorreo(destinatario, nombre, asunto, sb.toString(), textoPlano);
+        if (enviado) {
+            log.info("Correo de confirmación de recarga de saldo enviado exitosamente a {}", destinatario);
         }
         return enviado;
     }

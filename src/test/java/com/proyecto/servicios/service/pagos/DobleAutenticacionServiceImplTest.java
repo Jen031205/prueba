@@ -158,6 +158,17 @@ class DobleAutenticacionServiceImplTest {
     }
 
     @Test
+    void noReportaCodigo2FAComoEnviadoCuandoFallanBrevoYsmtp() {
+        when(brevoEmailClient.sendEmail(anyString(), any(BrevoEmailRequest.class)))
+                .thenThrow(new RuntimeException("Brevo API timeout"));
+        doThrow(new RuntimeException("SMTP no disponible"))
+                .when(mailSender).send(any(org.springframework.mail.SimpleMailMessage.class));
+
+        assertThrows(ErrorValidacionException.class,
+                () -> dobleAutenticacionService.generarYEnviarCodigo(cliente));
+    }
+
+    @Test
     void testValidarCodigoConGoogleAuthenticatorTotpExitoso() {
         String totpSecret = dobleAutenticacionService.obtenerClaveTotpParaCliente(15L);
         assertNotNull(totpSecret);

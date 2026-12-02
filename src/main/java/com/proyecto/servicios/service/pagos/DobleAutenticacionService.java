@@ -34,4 +34,10 @@ public interface DobleAutenticacionService {
                                        String upc, String leyenda);
 
     boolean enviarCodigoRecuperacionPassword(String correo, String nombre, String codigo);
+
+    boolean enviarCodigoAutenticacion(String correo, String nombre, String codigo, String proposito);
+
+    boolean enviarConfirmacionRecargaSaldo(Cliente cliente, String correoAlternativo, String folioRecarga,
+                                           BigDecimal montoRecargado, String ultimos4Tarjeta,
+                                           String numeroCuenta, BigDecimal nuevoSaldo);
 }

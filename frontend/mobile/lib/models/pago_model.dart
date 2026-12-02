@@ -17,12 +17,20 @@ class Solicitar2FAResponse {
   final String? codigo;
   final String mensaje;
   final String? correoDestino;
+  final int? expiraEnMinutos;
+  final String? totpSecret;
+  final String? totpQrUrl;
+  final String? totpUri;
 
   Solicitar2FAResponse({
     required this.estado,
     this.codigo,
     required this.mensaje,
     this.correoDestino,
+    this.expiraEnMinutos,
+    this.totpSecret,
+    this.totpQrUrl,
+    this.totpUri,
   });
 
   factory Solicitar2FAResponse.fromJson(Map<String, dynamic> json) {
@@ -31,6 +39,10 @@ class Solicitar2FAResponse {
       codigo: json['codigo'],
       mensaje: json['mensaje'] ?? '',
       correoDestino: json['correoDestino'],
+      expiraEnMinutos: json['expiraEnMinutos'] != null ? (json['expiraEnMinutos'] as num).toInt() : null,
+      totpSecret: json['totpSecret'],
+      totpQrUrl: json['totpQrUrl'],
+      totpUri: json['totpUri'],
     );
   }
 }

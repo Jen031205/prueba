@@ -570,7 +570,10 @@ class PagoServiceImplTest {
         java.util.List<CatalogoItemResponse> cat = pagoService.obtenerCatalogoEnriquecido();
         assertEquals(2, cat.size());
         assertEquals("Recargas Telefónicas", cat.get(0).getCategoria());
+        assertEquals(10, cat.get(0).getLongitudMinima());
+        assertEquals(10, cat.get(0).getLongitudMaxima());
         assertEquals("Luz y Energía", cat.get(1).getCategoria());
+        assertEquals(30, cat.get(1).getLongitudMaxima());
         assertNotNull(cat.get(0).getLogoUrl());
         assertNotNull(cat.get(1).getLogoUrl());
     }
