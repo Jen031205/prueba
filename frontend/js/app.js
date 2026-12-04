@@ -464,6 +464,45 @@ const AppUI = {
         AuthManager.init();
         this.poblarEstados();
         this.bindEvents();
+        this.initMobileKeyboardHandling();
+    },
+
+    initMobileKeyboardHandling() {
+        if (this._keyboardHandlingBound) return;
+        this._keyboardHandlingBound = true;
+
+        const baseHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+        const syncViewport = () => {
+            const vv = window.visualViewport;
+            const visibleHeight = vv ? vv.height : window.innerHeight;
+            document.documentElement.style.setProperty('--vvh', `${Math.round(visibleHeight)}px`);
+            const keyboardOpen = baseHeight > 0 && (baseHeight - visibleHeight) > 120;
+            document.body.classList.toggle('keyboard-open', keyboardOpen);
+        };
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncViewport);
+            window.visualViewport.addEventListener('scroll', syncViewport);
+        }
+        window.addEventListener('resize', syncViewport);
+        syncViewport();
+
+        document.addEventListener('focusin', (e) => {
+            const el = e.target;
+            if (!el || !el.matches || !el.matches('input, textarea, select')) return;
+            setTimeout(() => {
+                syncViewport();
+                try {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+                } catch (_) {
+                    el.scrollIntoView();
+                }
+            }, 260);
+        });
+
+        document.addEventListener('focusout', () => {
+            setTimeout(syncViewport, 180);
+        });
     },
 
     updateServerLabel() {

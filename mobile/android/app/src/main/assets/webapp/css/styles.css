@@ -313,6 +313,31 @@ body {
   }
 }
 
+/* Ajuste responsivo para teclado virtual en móvil / WebView Android */
+body.keyboard-open {
+  padding-bottom: 12px;
+}
+
+body.keyboard-open .fixed.inset-0 {
+  height: var(--vvh, 100dvh) !important;
+  align-items: flex-start !important;
+  overflow-y: auto !important;
+  padding-top: 10px !important;
+  padding-bottom: 16px !important;
+}
+
+body.keyboard-open .fixed.inset-0 > div,
+body.keyboard-open .fixed.inset-0 > form {
+  margin-top: 0 !important;
+  margin-bottom: 12px !important;
+  max-height: calc(var(--vvh, 100dvh) - 24px) !important;
+  overflow-y: auto !important;
+}
+
+body.keyboard-open .fixed.inset-0 .overflow-y-auto {
+  max-height: calc(var(--vvh, 100dvh) - 110px) !important;
+}
+
 @media print {
   body * {
     visibility: hidden !important;

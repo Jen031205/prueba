@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -58,6 +60,20 @@ class MainActivity : FlutterActivity() {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url == null) return false
                 return handleCustomUrl(url)
+            }
+        }
+
+        // Ajustar el área visible del WebView cuando aparece el teclado virtual (Android 10-15+)
+        @Suppress("DEPRECATION")
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        wv.fitsSystemWindows = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            wv.setOnApplyWindowInsetsListener { view, insets ->
+                val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                val bottom = maxOf(sysBars.bottom, ime.bottom)
+                view.setPadding(sysBars.left, sysBars.top, sysBars.right, bottom)
+                WindowInsets.CONSUMED
             }
         }
 
